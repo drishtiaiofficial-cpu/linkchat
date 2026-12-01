@@ -8,7 +8,7 @@ import type { Env } from './index.js';
 
 interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -40,15 +40,23 @@ export function liveConfig(acc: Acc, now: number) {
   return { ...DEFAULT_SAFETY, gapSec: gap, dailyCap: daily, hourlyCap: hourly };
 }
 
+/** A custom message is used only if it is short, has at most 3 emoji and no link; otherwise the default is sent. */
+const okCustom = (t: string): boolean => t.length <= 400 && countWords(t) <= 45 && countEmoji(t) <= 3 && !/https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i.test(t);
+
 /** First message of the button flow: never contains a link. A custom text is used only if it is clean. */
 export function gateText(camp: Camp, username: string | null, handle?: string | null): string {
   const name = safeName(username);
   const custom = (camp.gate_text ?? '').trim();
-  const bad = /https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i.test(custom);
-  if (custom && custom.length <= 400 && countWords(custom) <= 25 && countEmoji(custom) <= 1 && !bad) return custom.split('{name}').join(name ?? 'there');
+  if (custom && okCustom(custom)) return custom.split('{name}').join(name ?? 'there');
   const h = safeName(handle);
   if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! 😊 Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
   return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! 😊 Tap below and I'll send the link right away.`;
+}
+export function nudgeText(camp: Camp, handle?: string | null): string {
+  const h = safeName(handle);
+  const custom = (camp.nudge_text ?? '').trim();
+  if (custom && okCustom(custom)) return custom.split('{handle}').join(h ? `@${h}` : 'us');
+  return `Oops! Looks like you haven't followed ${h ? `@${h}` : 'us'} yet \u{1F440} Please visit the profile, hit Follow, then tap the button.`;
 }
 const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? "I'm following ✅" : 'Send me the link');
 
@@ -89,7 +97,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text`)).map((c) => [c.id, c]));
   const [qs] = await db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`);
   const saved = qs?.state ?? {};
 
@@ -126,7 +134,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
-    const text = !camp ? null : nudge ? `Oops! Looks like you haven't followed ${handle ? `@${handle}` : 'us'} yet 👀 Please visit the profile, hit Follow, then tap the button.` : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
+    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
     if (!camp || !text || (isLink && !row.recipient_id)) {
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
