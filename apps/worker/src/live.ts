@@ -16,6 +16,16 @@ const STOP = new Set(['RATE_LIMIT', 'TOKEN_INVALID', 'BLOCKED']);
 const iso = (ms: number) => new Date(ms).toISOString();
 const clean = (v: string | undefined) => (v ?? '').trim();
 const enc = encodeURIComponent;
+const LEASE_MS = 20_000;
+const claimRow = (db: Db, t: string, q: string, p: unknown): Promise<boolean> => (db.claim ? db.claim(t, q, p) : db.update(t, q, p));
+/** One run per account at a time (cron and instant webhook runs must never overlap). */
+async function lease(db: Db, accId: string, now: number): Promise<boolean> {
+  const name = `live_lease:${accId}`;
+  const q = `name=eq.${enc(name)}&at=lt.${iso(now - LEASE_MS)}`;
+  if (await claimRow(db, 'heartbeat', q, { at: iso(now) })) return true;
+  await db.insert('heartbeat', { name, at: iso(0), info: {} }, { onConflict: 'name', ignoreDuplicates: true });
+  return claimRow(db, 'heartbeat', q, { at: iso(now) });
+}
 const inList = (ids: string[]) => `in.(${ids.join(',')})`;
 
 /** Warm-up: week 1 gap 40 / 300 a day, week 2 gap 30 / 800 a day; the user can only slow down, never speed up. */
@@ -50,9 +60,11 @@ export async function runLive(raw: Db, env: Env, now: number, log: string[]): Pr
     select: <T,>(t: string, q: string) => { calls++; return raw.select<T>(t, q); },
     insert: (t, r, o) => { calls++; return raw.insert(t, r, o); },
     update: (t, q, p) => { calls++; return raw.update(t, q, p); },
+    claim: (t, q, p) => { calls++; return raw.claim ? raw.claim(t, q, p) : raw.update(t, q, p); },
   };
   const accs = await db.select<Acc>('accounts', 'mode=eq.live&status=eq.active&select=*&limit=2');
   for (const acc of accs) {
+    if (!(await lease(db, acc.id, now))) { log.push(`live ${acc.id.slice(0, 8)} busy`); continue; }
     try { await liveOne(db, env, acc, now, log); } catch (e) { log.push(`live error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
     try { await pubReply(db, env, acc, now, log); } catch (e) { log.push(`pub error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
   }
@@ -118,7 +130,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     if (!camp || !text || (isLink && !row.recipient_id)) {
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
-    } else if (await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'sending', message: text, attempts: 1 })) {
+    } else if (await claimRow(db, 'dm_jobs', `id=eq.${row.id}&status=eq.queued`, { status: 'failed', error: 'sending', message: text, attempts: 1 })) {
       // Marked before the Meta call: a crash can never cause a second DM for the same job.
       const to: DmTarget = isLink ? { userId: row.recipient_id! } : { commentId: row.comment_id };
       let res: SendOutcome;

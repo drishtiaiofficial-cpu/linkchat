@@ -44,6 +44,20 @@ describe('live sending', () => {
     expect(body).toContain('https://example.com/x');
     expect(writes.some((w) => w.table === 'dm_jobs' && w.data.status === 'sent')).toBe(true);
   });
+  it('skips an account whose lease is held by another run', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const { db } = await setup();
+    await runLive({ ...db, claim: async () => false }, env, NOW, []);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('never sends when the job was already claimed by someone else', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const { db } = await setup();
+    await runLive({ ...db, claim: async (t) => t === 'heartbeat' }, env, NOW, []);
+    expect(f).not.toHaveBeenCalled();
+  });
   it('a rate limit stops live and puts the account back to dry run', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code: 4 } }), { status: 400 }));
     const { db, writes } = await setup();

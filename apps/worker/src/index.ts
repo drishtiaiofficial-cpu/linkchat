@@ -17,7 +17,14 @@ const MAX_BODY = 1_000_000;
 const clean = (v: string | undefined) => (v ?? '').trim();
 const text = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain' } });
 
-export async function handle(request: Request, env: Env): Promise<Response> {
+interface Ctx { waitUntil(p: Promise<unknown>): void }
+/** Sends right after a comment or a tap arrives, under the same queue rules and lease as the cron run. */
+function kick(env: Env, ctx?: Ctx): void {
+  if (!ctx) return;
+  ctx.waitUntil(runLive(makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)), env, Date.now(), []).then(() => undefined).catch((e: unknown) => console.log('instant run failed', String(e).slice(0, 200))));
+}
+
+export async function handle(request: Request, env: Env, ctx?: Ctx): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/connect/start' || url.pathname === '/oauth/callback') {
     const d = makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY));
@@ -55,18 +62,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     try { await ingestMessages(makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)), msgs); } catch (e) { console.log('messages failed', String(e).slice(0, 200)); }
   }
   const rows = extractComments(payload);
-  if (rows.length === 0) return text('ok');
+  if (rows.length === 0) { if (msgs.length > 0) kick(env, ctx); return text('ok'); }
 
   const db = makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY));
   // DB failure returns 500 so Meta retries; comment_id is unique so a retry is safe.
   if (!(await db.insert('comments', rows, { onConflict: 'comment_id', ignoreDuplicates: true }))) return text('db error', 500);
   console.log('comments saved', rows.length);
   try { await ingest(db, rows); } catch (e) { console.log('ingest failed', String(e).slice(0, 200)); }
+  kick(env, ctx);
   return text('ok');
 }
 
 export default {
-  fetch: (request: Request, env: Env) => handle(request, env),
+  fetch: (request: Request, env: Env, ctx: Ctx) => handle(request, env, ctx),
   scheduled: (_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
     ctx.waitUntil((async () => {
       const db = makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY));

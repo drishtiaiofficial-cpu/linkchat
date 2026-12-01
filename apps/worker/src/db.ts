@@ -3,6 +3,8 @@ export interface Db {
   select<T>(table: string, query: string): Promise<T[]>;
   insert(table: string, rows: unknown, opts?: InsertOpts): Promise<boolean>;
   update(table: string, query: string, patch: unknown): Promise<boolean>;
+  /** Like update, but true only if at least one row matched (an atomic claim). */
+  claim?(table: string, query: string, patch: unknown): Promise<boolean>;
 }
 
 export function makeDb(url: string, key: string): Db {
@@ -31,6 +33,11 @@ export function makeDb(url: string, key: string): Db {
     async update(table: string, query: string, patch: unknown): Promise<boolean> {
       const res = await fetch(`${base}/rest/v1/${table}?${query}`, { method: 'PATCH', headers: headers({ prefer: 'return=minimal' }), body: JSON.stringify(patch) });
       return res.ok ? true : fail(`update ${table}`, res);
+    },
+    async claim(table: string, query: string, patch: unknown): Promise<boolean> {
+      const res = await fetch(`${base}/rest/v1/${table}?${query}`, { method: 'PATCH', headers: headers({ prefer: 'return=representation' }), body: JSON.stringify(patch) });
+      if (!res.ok) return fail(`claim ${table}`, res);
+      try { return ((await res.json()) as unknown[]).length > 0; } catch { return false; }
     },
   };
 }
