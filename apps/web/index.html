@@ -325,6 +325,15 @@ body.modal-open .fab::after{animation:none}
 .auPubB{margin-top:10px;font-size:12px;color:var(--muted);text-align:center}
 .auFoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
 .auMsg{font-size:13px}
+.auOne{display:grid;gap:6px;margin-top:6px}
+.auSwitch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.auDlg{width:min(560px,94vw);max-height:86vh;border:0;border-radius:20px;background:var(--bg);color:var(--ink);padding:16px;box-shadow:var(--shadow)}
+.auDlg::backdrop{background:rgba(0,0,0,.45)}
+.auDh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.auGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;overflow:auto;max-height:68vh}
+.auM{display:grid;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;align-content:start}
+.auM img,.auNoImg{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--soft);display:block}
+.auM small{color:var(--muted);font-size:11px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #gapVal,#gapUnit{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;padding:0 12px}
 #gapVal{width:110px}.chip:disabled{opacity:.45}
 
@@ -583,7 +592,7 @@ input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 <script src="/requests.js?v=1795235169"></script>
 <script src="/activity.js?v=1795235169"></script>
 <script src="/security.js?v=1795235169"></script>
-<script src="/custom.js?v=c1"></script>
+<script src="/custom.js?v=c2"></script>
 
 <script>
 (function(){

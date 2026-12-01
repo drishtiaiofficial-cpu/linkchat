@@ -7,13 +7,13 @@ const DAY = 86_400_000;
 const clean = (v: string | undefined) => (v ?? '').trim();
 const enc = encodeURIComponent;
 const iso = (ms: number) => new Date(ms).toISOString();
-const webOrigin = (env: Env) => { try { return new URL(clean(env.WEB_URL)).origin; } catch { return ''; } };
-const cors = (o: string) => ({ 'access-control-allow-origin': o, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' });
-const json = (body: unknown, status: number, o: string) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors(o) } });
+export const webOrigin = (env: Env) => { try { return new URL(clean(env.WEB_URL)).origin; } catch { return ''; } };
+export const cors = (o: string) => ({ 'access-control-allow-origin': o, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' });
+export const json = (body: unknown, status: number, o: string) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors(o) } });
 const redirectUri = (r: Request) => `${new URL(r.url).origin}/oauth/callback`;
 const randomHex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-async function userEmail(env: Env, jwt: string): Promise<string | null> {
+export async function userEmail(env: Env, jwt: string): Promise<string | null> {
   const res = await fetch(`${clean(env.SUPABASE_URL).replace(/\/+$/, '')}/auth/v1/user`, { headers: { apikey: clean(env.SUPABASE_SERVICE_KEY), authorization: `Bearer ${jwt}` } });
   if (!res.ok) return null;
   const u = (await res.json().catch(() => ({}))) as { email?: string };

@@ -15,7 +15,8 @@ function numOrNull(v,lo,hi,name){
   var n=Number(v);if(!isFinite(n)||n%1!==0||n<lo||n>hi)throw new Error(name+': '+lo+' to '+hi+' (or leave empty)');
   return n;
 }
-var A=null,ACC=null,CAMPS=[],seq=0;
+var A=null,ACC=null,CAMPS=[],ALL=[],seq=0;
+var BOT='https://linkchat-bot.drishtiai-official.workers.dev';
 
 function okCustom(t){return t.length<=400&&words(t)<=45&&emo(t)<=3&&!URLISH.test(t)}
 function defGate(follow,h,name){
@@ -28,11 +29,21 @@ function fld(label,ctl,hint,key){
 }
 function sw(f,label,on){return '<label class="auSw"><input type="checkbox" data-f="'+f+'"'+(on?' checked':'')+'><i></i><span>'+label+'</span></label>'}
 
+function scopeHtml(c){
+  var one=!!c.media_id;
+  return '<div class="auF"><span>Works on</span><select data-f="scope"><option value="all"'+(one?'':' selected')+'>All posts and reels</option><option value="one"'+(one?' selected':'')+'>One post or reel</option></select>'+
+  '<div class="auOne"'+(one?'':' hidden')+'><input type="hidden" data-f="media_id" value="'+esc(c.media_id||'')+'"><button type="button" class="abtn alt" data-pick>Choose post or reel</button><small data-mlabel>'+(one?'Chosen: '+esc(c.media_id):'')+'</small></div>'+
+  '<small>Pick one post or reel, or let it work on all of them.</small><em class="auW" data-w="media"></em></div>';
+}
+function switchHtml(){
+  return '<div class="auSwitch">'+ALL.map(function(a){return '<button type="button" class="chip" data-acc="'+esc(a.id)+'" aria-pressed="'+(a.id===A.id)+'">@'+esc(a.handle)+'</button>'}).join('')+'<a class="chip" href="/connect.html" style="text-decoration:none">+ Add account</a></div>';
+}
 function campHtml(c){
   var kw=arr(c.keywords).join(', '),gate=c.flow==='gate';
   return '<article class="card au" data-id="'+esc(c.id)+'">'+
   '<div class="auHead"><h3>'+(kw?esc(kw):'Any comment')+'</h3>'+sw('active','Active',c.status==='active')+'</div>'+
   '<div class="auCols"><div class="auForm">'+
+  scopeHtml(c)+
   fld('Trigger words','<input data-f="keywords" value="'+esc(kw)+'" placeholder="link, info, price" autocapitalize="none" autocomplete="off">','Comma separated. Empty = every comment gets a DM.','keywords')+
   fld('Link to send','<input data-f="link_url" value="'+esc(c.link_url||'')+'" inputmode="url" autocapitalize="none" autocomplete="off">','Must start with https://. The link is always this saved one.','link_url')+
   fld('How it works','<select data-f="flow"><option value="gate"'+(gate?' selected':'')+'>Button first (recommended)</option><option value="direct"'+(gate?'':' selected')+'>Send the link directly</option></select>','Button first: a friendly message with a button, the link follows the tap.','flow')+
@@ -63,6 +74,8 @@ function refresh(art){
   art.querySelector('.auGate').hidden=!gate;
   art.querySelector('.auFol').hidden=!follow;
   art.querySelector('.auPub').hidden=!v.reply_comment;
+  art.querySelector('.auOne').hidden=v.scope!=='one';
+  setW(art,'media',v.scope==='one'&&!v.media_id?'Choose which post or reel.':'');
   var out='',btn=(v.gate_button||'').trim().slice(0,20)||(follow?'I\'m following ✅':'Send me the link');
   var g=(v.gate_text||'').trim(),n=(v.nudge_text||'').trim();
   setW(art,'gate_text',g&&!okCustom(g)?'Too long, has a link or too many emoji. The default message will be used.':'');
@@ -105,7 +118,7 @@ function render(){
   if(!A){root.innerHTML='<div class="card empty"><h2>No account yet</h2><p>Add an Instagram account in Settings first.</p></div>';return}
   if(r!=='owner'){root.innerHTML='<div class="card empty"><h2>Owner only</h2><p>Only the owner can edit automations.</p></div>';return}
   if(!ACC){root.innerHTML='<div class="card empty"><p>Loading...</p></div>';return}
-  h+='<div class="hero"><h1>Automations</h1></div>'+accHtml();
+  h+='<div class="hero"><h1>Automations</h1></div>'+switchHtml()+accHtml();
   CAMPS.forEach(function(c){h+=campHtml(c)});
   if(!CAMPS.length)h+='<div class="card empty"><h2>No automation yet</h2><p>Add one to start replying to comments with a link.</p></div>';
   h+='<button type="button" class="abtn alt" data-new style="margin-top:12px">+ New automation</button>';
@@ -117,11 +130,40 @@ async function load(){
   var sb=window.LC_SB,my=++seq;if(!sb||!A){render();return}
   var a=await sb.from('accounts').select('id,handle,mode,live_since,workspace_id,daily_cap,link_gap_seconds,pub_gap_seconds,person_daily_max').eq('id',A.id).maybeSingle();
   var c=await sb.from('campaigns').select('*').eq('account_id',A.id);
+  var al=await sb.from('accounts').select('id,handle').order('handle');
   if(my!==seq)return;
-  ACC=a.data||null;CAMPS=(c.data||[]).sort(function(x,y){return String(arr(x.keywords).join()).localeCompare(String(arr(y.keywords).join()))});
+  ACC=a.data||null;ALL=al.data||[];CAMPS=(c.data||[]).sort(function(x,y){return String(arr(x.keywords).join()).localeCompare(String(arr(y.keywords).join()))});
   render();
 }
 
+async function fetchMedia(){
+  var s=await window.LC_SB.auth.getSession(),tok=s&&s.data&&s.data.session&&s.data.session.access_token;
+  if(!tok)return {ok:false,detail:'Please sign in again.'};
+  try{var r=await fetch(BOT+'/media',{method:'POST',headers:{authorization:'Bearer '+tok,'content-type':'application/json'},body:JSON.stringify({account_id:A.id})});return await r.json()}catch(e){return {ok:false,detail:'Network error'}}
+}
+function pick(art){
+  var dlg=document.createElement('dialog'),items={};
+  dlg.className='auDlg';
+  dlg.innerHTML='<div class="auDh"><b>Choose a post or reel</b><button type="button" class="chip" data-x>Close</button></div><div class="auGrid" data-grid><p class="auNote">Loading...</p></div>';
+  document.body.appendChild(dlg);
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+  function shut(){if(dlg.close)dlg.close();dlg.remove()}
+  dlg.addEventListener('click',function(e){
+    if(e.target===dlg||e.target.closest('[data-x]')){shut();return}
+    var b=e.target.closest('[data-mid]');if(!b)return;
+    var it=items[b.getAttribute('data-mid')];if(!it)return;
+    art.querySelector('[data-f="media_id"]').value=it.id;
+    art.querySelector('[data-mlabel]').textContent='Chosen: '+it.kind+(it.caption?' - '+it.caption.slice(0,50):'');
+    refresh(art);shut();
+  });
+  fetchMedia().then(function(r){
+    var g=dlg.querySelector('[data-grid]');if(!g)return;
+    if(!r||!r.ok){g.innerHTML='<p class="auNote">Could not load your posts ('+esc((r&&(r.detail||r.error))||'error')+'). You can still use "All posts and reels".</p>';return}
+    if(!r.items.length){g.innerHTML='<p class="auNote">No posts found on this account yet.</p>';return}
+    g.innerHTML=r.items.map(function(it){items[it.id]=it;
+      return '<button type="button" class="auM" data-mid="'+esc(it.id)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span class="auNoImg"></span>')+'<b>'+esc(it.kind)+' <small>'+esc(String(it.at).slice(0,10))+'</small></b><small>'+esc(it.caption||'No caption')+'</small></button>'}).join('');
+  });
+}
 function nice(e){
   var t=((e&&e.message)||'')+' '+((e&&e.code)||'');
   if(/42703/.test(t))return 'Run the new SQL first (missing column).';
@@ -136,8 +178,9 @@ async function saveCamp(art){
     var kw=[];String(v.keywords).split(/[,\n]/).forEach(function(x){x=x.trim().toLowerCase().slice(0,40);if(x&&kw.indexOf(x)<0)kw.push(x)});
     if(kw.length>20)throw new Error('Trigger words: max 20');
     var link=String(v.link_url).trim();if(!https(link))throw new Error('Link must start with https://');
+    if(v.scope==='one'&&!v.media_id)throw new Error('Choose a post or reel first');
     var vs=lines(v.variants,5);if(!vs.length)throw new Error('Add at least one link message');
-    p={keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
+    p={media_id:v.scope==='one'?String(v.media_id||'')||null:null,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
        require_follow:!!v.require_follow,nudge_text:String(v.nudge_text||'').trim()||null,variants:vs,reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:v.active?'active':'paused'};
     if(!kw.length&&p.status==='active'&&!confirm('No trigger words: EVERY comment on this account\'s posts will get a DM. Continue?'))return;
   }catch(e){say(m,e.message,true);return}
@@ -185,6 +228,8 @@ root.addEventListener('click',function(e){
   else if(b.hasAttribute('data-asave'))saveAcc();
   else if(b.hasAttribute('data-mode'))toggleMode();
   else if(b.hasAttribute('data-new'))addCamp();
+  else if(b.hasAttribute('data-pick'))pick(b.closest('article.au'));
+  else if(b.hasAttribute('data-acc')){var t=document.querySelector('#accChips .chip[data-id="'+b.getAttribute('data-acc')+'"]');if(t)t.click()}
 });
 window.addEventListener('lc-account',function(e){A=e.detail||null;ACC=null;CAMPS=[];render();load()});
 window.addEventListener('lc-authed',function(){if(A)load()});

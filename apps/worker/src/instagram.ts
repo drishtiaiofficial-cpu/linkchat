@@ -20,6 +20,33 @@ export async function exchangeCode(appId: string, secret: string, redirectUri: s
   return { token, expiresIn: typeof b.expires_in === 'number' ? b.expires_in : null };
 }
 
+export interface MediaItem { id: string; kind: string; caption: string; permalink: string; thumb: string | null; at: string }
+
+/** Recent posts and reels, for the post picker. Falls back to fewer fields if Meta refuses some. */
+export async function listMedia(igId: string, token: string): Promise<{ ok: true; items: MediaItem[] } | { ok: false; detail: string }> {
+  let detail = 'unknown';
+  for (const fields of ['id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp', 'id,caption,media_type,permalink,timestamp']) {
+    const q = new URLSearchParams({ fields, limit: '30', access_token: token });
+    let res: Response;
+    try { res = await fetch(`${G}/${igId}/media?${q}`); } catch { return { ok: false, detail: 'network' }; }
+    const b = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown>[]; error?: { code?: number; message?: string } };
+    if (res.ok) {
+      const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+      const items = (b.data ?? []).filter((d) => d.id).map((d) => {
+        const product = str(d.media_product_type);
+        const type = str(d.media_type);
+        const kind = product === 'REELS' ? 'Reel' : type === 'VIDEO' ? 'Video' : type === 'CAROUSEL_ALBUM' ? 'Carousel' : 'Post';
+        return { id: String(d.id), kind, caption: str(d.caption).replace(/\s+/g, ' ').slice(0, 100), permalink: str(d.permalink), thumb: str(d.thumbnail_url) || (type !== 'VIDEO' ? str(d.media_url) : '') || null, at: str(d.timestamp) };
+      });
+      return { ok: true, items };
+    }
+    const code = b.error?.code ?? 0;
+    detail = `${res.status}/${code} ${String(b.error?.message ?? '').replace(/\s+/g, ' ').slice(0, 150)}`.trim();
+    if (res.status === 429 || [4, 17, 32, 613, 190, 102].includes(code)) break;
+  }
+  return { ok: false, detail };
+}
+
 export async function getAccounts(token: string): Promise<{ id: string; username: string }[]> {
   const q = new URLSearchParams({ fields: 'id,username', access_token: token });
   const b = await readJson(await fetch(`${G}/me/assigned_instagram_accounts?${q}`), 'accounts');
