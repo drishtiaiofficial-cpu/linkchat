@@ -60,7 +60,7 @@ describe('live sending', () => {
     vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => { body = String(init.body); return new Response('{}', { status: 200 }); });
     const { db, writes } = await setup('gate');
     await runLive(db, env, NOW, []);
-    expect(body).toContain('quick_replies');
+    expect(body).toContain('"template_type":"button"');
     expect(body).not.toContain('https://');
     expect(writes.some((w) => w.table === 'dm_gates' && w.data.status === 'waiting')).toBe(true);
   });

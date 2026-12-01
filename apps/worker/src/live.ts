@@ -1,5 +1,6 @@
 import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
+import { sendWithButtons } from './buttons.js';
 import { isFollowing, sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
 import { raiseAlert } from './alerts.js';
@@ -36,10 +37,10 @@ export function gateText(camp: Camp, username: string | null, handle?: string | 
   const bad = /https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i.test(custom);
   if (custom && custom.length <= 400 && countWords(custom) <= 25 && countEmoji(custom) <= 1 && !bad) return custom.split('{name}').join(name ?? 'there');
   const h = safeName(handle);
-  if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}! Follow ${h ? `@${h}` : 'us'} first, then tap the button to get the link.`;
-  return `Hey${name ? ` ${name}` : ''}! Want the link? Tap the button below.`;
+  if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! 😊 Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
+  return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! 😊 Tap below and I'll send the link right away.`;
 }
-const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? 'I followed' : 'Send me the link');
+const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? "I'm following ✅" : 'Send me the link');
 
 /** Live sending: at most one DM per account per cron tick. Off unless the LIVE_ENABLED secret is "true". Returns DB calls used. */
 export async function runLive(raw: Db, env: Env, now: number, log: string[]): Promise<number> {
@@ -113,7 +114,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
-    const text = !camp ? null : nudge ? `Almost there! Please follow ${handle ? `@${handle}` : 'us'} first, then tap the button again.` : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
+    const text = !camp ? null : nudge ? `Oops! Looks like you haven't followed ${handle ? `@${handle}` : 'us'} yet 👀 Please visit the profile, hit Follow, then tap the button.` : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
     if (!camp || !text || (isLink && !row.recipient_id)) {
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
@@ -122,13 +123,12 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       const to: DmTarget = isLink ? { userId: row.recipient_id! } : { commentId: row.comment_id };
       let res: SendOutcome;
       let via = 'text';
-      if (useGate) {
-        res = await sendDm(acc.ig_user_id, token, to, { text, quick_replies: [{ content_type: 'text', title: buttonTitle(camp), payload: 'LINK' }] });
-        via = 'button';
-        if (!res.ok && res.error === 'SEND_FAILED') { res = await sendDm(acc.ig_user_id, token, to, { text: `${text} Reply YES.` }); via = 'text'; }
-      } else if (nudge) {
-        res = await sendDm(acc.ig_user_id, token, to, { text, quick_replies: [{ content_type: 'text', title: buttonTitle(camp), payload: 'LINK' }] });
-        via = 'nudge';
+      if (useGate || nudge) {
+        const prof = handle ? { kind: 'url' as const, title: 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
+        const tap = { kind: 'postback' as const, title: buttonTitle(camp), payload: 'LINK' };
+        const out = await sendWithButtons(acc.ig_user_id, token, to, text, camp.require_follow && prof ? [prof, tap] : [tap]);
+        res = out.res;
+        via = nudge ? `nudge_${out.via}` : out.via;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
       touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
