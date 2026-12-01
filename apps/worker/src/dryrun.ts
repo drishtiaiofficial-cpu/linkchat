@@ -1,10 +1,10 @@
-import { AccountQueue, DEFAULT_SAFETY, compose, emptyState } from '../../../packages/core/src/index.js';
+import { AccountQueue, DEFAULT_SAFETY, MAX_DM_PER_PERSON_PER_DAY, compose, emptyState, personKey } from '../../../packages/core/src/index.js';
 import type { Db } from './db.js';
 
 interface Acc { id: string; workspace_id: string; mode: string; status: string; gap_seconds?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string }
 interface Camp { id: string; link_url: string; variants: string[]; template: string }
-interface Hist { from_id: string | null; reel_id: string | null; sent_at: string }
+interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 interface QState { account_id: string; state: { nextAllowedAt?: number; runStart?: number | null }; updated_at: string }
 
 const DAY = 86_400_000;
@@ -33,7 +33,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     const [acc] = await db.select<Acc>('accounts', `id=eq.${id}&select=*&limit=1`);
     if (!acc || acc.mode !== 'dry_run' || acc.status !== 'active') { log.push(`skip ${id.slice(0, 8)} ${acc ? `${acc.mode}/${acc.status}` : 'no account'}`); continue; }
     const jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=500&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at`);
-    const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=in.(dry_run,sent)&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at`);
+    const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=in.(dry_run,sent)&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
     const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
     const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template`)).map((c) => [c.id, c]));
 
@@ -41,12 +41,14 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     const saved = states.get(id)?.state ?? {};
     const sentAt = hist.map((h) => Date.parse(h.sent_at)).reverse();
     const lastDm = new Map<string, number>();
-    for (const h of [...hist].reverse()) if (h.from_id) lastDm.set(h.from_id, Date.parse(h.sent_at));
+    for (const h of [...hist].reverse()) if (h.from_id) lastDm.set(personKey(h.from_id, h.reel_id), Date.parse(h.sent_at));
     const q = new AccountQueue(cfg, Math.random);
     q.state = { ...emptyState(), sentAt, lastSentAt: sentAt.length ? sentAt[sentAt.length - 1]! : null, nextAllowedAt: saved.nextAllowedAt ?? 0, runStart: saved.runStart ?? null };
     q.seed(lastDm, hist[0]?.reel_id ?? null, optout.map((o) => o.ig_user_id));
     const byId = new Map(jobs.map((j) => [j.id, j]));
-    for (const j of jobs) q.enqueue(j.id, j.reel_id ?? 'none', j.from_id ?? j.id, Date.parse(j.comment_at));
+    const perPerson = new Map<string, number>();
+    for (const h of hist) if (h.from_id) perPerson.set(h.from_id, (perPerson.get(h.from_id) ?? 0) + 1);
+    for (const j of jobs) if ((perPerson.get(j.from_id ?? '') ?? 0) < MAX_DM_PER_PERSON_PER_DAY) q.enqueue(j.id, j.reel_id ?? 'none', personKey(j.from_id ?? j.id, j.reel_id), Date.parse(j.comment_at), j.from_id ?? j.id);
 
     log.push(`acc ${id.slice(0, 8)} jobs=${jobs.length} hist=${hist.length} camps=${camps.size}`);
     const msgs = new Map<string, string>();

@@ -1,14 +1,14 @@
-import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, compose, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
+import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
 import { sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
 import { raiseAlert } from './alerts.js';
 import type { Env } from './index.js';
 
-interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null }
+interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
 interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null }
-interface Hist { from_id: string | null; reel_id: string | null; sent_at: string }
+interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
 const STOP = new Set(['RATE_LIMIT', 'TOKEN_INVALID', 'BLOCKED']);
@@ -72,7 +72,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const [tokRow] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${id}&select=token_enc&limit=1`);
   if (!tokRow) { log.push(`live ${tag} no token`); return; }
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
-  const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at`);
+  const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
   const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment`)).map((c) => [c.id, c]));
   const [qs] = await db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`);
@@ -80,13 +80,19 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
 
   const sentAt = hist.map((h) => Date.parse(h.sent_at)).reverse();
   const lastDm = new Map<string, number>();
-  for (const h of [...hist].reverse()) if (h.from_id) lastDm.set(h.from_id, Date.parse(h.sent_at));
+  for (const h of [...hist].reverse()) if (h.from_id) lastDm.set(personKey(h.from_id, h.reel_id), Date.parse(h.sent_at));
   const q = new AccountQueue(liveConfig(acc, now), Math.random);
   q.state = { ...emptyState(), sentAt, lastSentAt: sentAt.length ? sentAt[sentAt.length - 1]! : null, nextAllowedAt: saved.nextAllowedAt ?? 0, runStart: saved.runStart ?? null };
   q.seed(lastDm, hist[0]?.reel_id ?? null, optout.map((o) => o.ig_user_id));
   const byId = new Map(jobs.map((j) => [j.id, j]));
   // The link message of the button flow is a reply to a person who already answered, so it has its own person key.
-  for (const j of jobs) q.enqueue(j.id, j.reel_id ?? 'none', j.stage === 'link' ? `${j.from_id ?? j.id}#link` : j.from_id ?? j.id, Date.parse(j.comment_at));
+  const perPerson = new Map<string, number>();
+  for (const h of hist) if (h.from_id && h.stage !== 'link') perPerson.set(h.from_id, (perPerson.get(h.from_id) ?? 0) + 1);
+  const maxPer = acc.person_daily_max && acc.person_daily_max > 0 ? acc.person_daily_max : MAX_DM_PER_PERSON_PER_DAY;
+  for (const j of jobs) {
+    if (j.stage === 'link') q.enqueue(j.id, j.reel_id ?? 'none', `${j.from_id ?? j.id}#link`, Date.parse(j.comment_at), j.from_id ?? j.id);
+    else if ((perPerson.get(j.from_id ?? '') ?? 0) < maxPer) q.enqueue(j.id, j.reel_id ?? 'none', personKey(j.from_id ?? j.id, j.reel_id), Date.parse(j.comment_at), j.from_id ?? j.id);
+  }
 
   // Short gap only for the link a person asked for (never below the hard floor); a first message never uses it.
   let touched = false;

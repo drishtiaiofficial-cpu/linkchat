@@ -7,3 +7,4 @@ export function clampGap(requestedSeconds: number): number {
 export * from './classifier.js';
 export * from './composer.js';
 export * from './sim.js';
+export * from './person.js';

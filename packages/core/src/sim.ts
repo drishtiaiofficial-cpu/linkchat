@@ -3,6 +3,7 @@ import { pickNext, type Job } from './scheduler.js';
 
 export interface QJob extends Job {
   userId: string;
+  personId?: string;
   status: 'queued' | 'sent' | 'expired' | 'skipped' | 'failed';
   skipReason?: string;
 }
@@ -42,8 +43,8 @@ export class AccountQueue {
     this.optedOut.add(userId);
   }
 
-  enqueue(id: string, reelId: string, userId: string, commentAt: number): QJob {
-    const job: QJob = { id, reelId, userId, commentAt, deadlineAt: deadlineAt(commentAt), status: 'queued' };
+  enqueue(id: string, reelId: string, userId: string, commentAt: number, personId?: string): QJob {
+    const job: QJob = { id, reelId, userId, personId, commentAt, deadlineAt: deadlineAt(commentAt), status: 'queued' };
     this.queued.push(job);
     this.all.push(job);
     return job;
@@ -69,9 +70,10 @@ export class AccountQueue {
       const job = pickNext(this.queued, this.lastReel);
       if (!job) return { kind: 'idle' };
       const q = job as QJob;
-      if (this.optedOut.has(q.userId) || !canDmPerson(this.lastDm.get(q.userId) ?? null, now)) {
+      const out = this.optedOut.has(q.personId ?? q.userId);
+      if (out || !canDmPerson(this.lastDm.get(q.userId) ?? null, now)) {
         q.status = 'skipped';
-        q.skipReason = this.optedOut.has(q.userId) ? 'opted_out' : 'person_limit';
+        q.skipReason = out ? 'opted_out' : 'person_limit';
         this.take(q);
         continue;
       }
