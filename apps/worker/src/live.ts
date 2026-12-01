@@ -2,6 +2,7 @@ import { AccountQueue, DEFAULT_SAFETY, compose, countEmoji, countWords, emptySta
 import { decryptToken } from './crypto.js';
 import { sendDm, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
+import { raiseAlert } from './alerts.js';
 import type { Env } from './index.js';
 
 interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null }
@@ -57,7 +58,11 @@ export async function runLive(raw: Db, env: Env, now: number, log: string[]): Pr
 async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): Promise<void> {
   const id = acc.id;
   const tag = id.slice(0, 8);
-  const stop = async (why: string) => { await db.update('accounts', `id=eq.${id}`, { mode: 'dry_run' }); log.push(`LIVE STOPPED ${tag} ${why}`); };
+  const stop = async (why: string) => {
+    await db.update('accounts', `id=eq.${id}`, { mode: 'dry_run' });
+    await raiseAlert(db, { key: `live_stopped:${id}`, kind: 'live_stopped', severity: 'critical', message: `Live sending stopped automatically: ${why}`, account_id: id, workspace_id: acc.workspace_id }, now);
+    log.push(`LIVE STOPPED ${tag} ${why}`);
+  };
   if (!acc.ig_user_id) { log.push(`live ${tag} no ig id`); return; }
   const jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=200&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at,stage,recipient_id`);
   if (jobs.length === 0) return;

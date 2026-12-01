@@ -1,3 +1,4 @@
+import { raiseAlert } from './alerts.js';
 import { decryptToken } from './crypto.js';
 import { debugToken, getIgUser, getSubscribedFields, probeConversation, subscribeWebhooks } from './instagram.js';
 import type { Db } from './db.js';
@@ -24,7 +25,10 @@ export async function tokenCheck(db: Db, env: Env, now: number, log: string[]): 
       const convo = acc && gate ? await probeConversation(acc.ig_user_id, gate.igsid, token) : null;
       out.push({ acc: acc8, valid: d.valid, type: d.type, expires_at: d.expiresAt, scopes: d.scopes, ig, subs, resub, convo });
       if (d.expiresAt !== null) await db.update('account_tokens', `account_id=eq.${r.account_id}`, { expires_at: new Date(d.expiresAt === 0 ? 4_102_444_800_000 : d.expiresAt * 1000).toISOString() });
-    } catch (e) { out.push({ acc: acc8, error: String(e).slice(0, 120) }); }
+    } catch (e) {
+      out.push({ acc: acc8, error: String(e).slice(0, 120) });
+      await raiseAlert(db, { key: `token_problem:${r.account_id}`, kind: 'token_problem', severity: 'critical', message: 'Instagram token check failed. Reconnect the account.', account_id: r.account_id }, now);
+    }
   }
   log.push(`tokencheck ${out.length}`);
   await db.insert('heartbeat', { name: 'tokencheck', at: new Date(now).toISOString(), info: out }, { onConflict: 'name' });
