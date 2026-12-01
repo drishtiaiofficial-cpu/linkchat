@@ -11,10 +11,11 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const clean = (v: string | undefined) => (v ?? '').trim();
 
 interface Acc { id: string; workspace_id: string; status: string; mode?: string; ig_user_id?: string }
-interface Gate { id: string; comment_id: string; campaign_id: string | null; username: string | null; reel_id: string | null }
+interface Gate { id: string; comment_id: string; campaign_id: string | null; username: string | null; reel_id: string | null; tries?: number | null }
 
 /** A person answered our button message: queue the link DM. The 24h window counts from their reply. Text only matters for opt-out. */
 async function applyReply(db: Db, acc: Acc, g: Gate, senderId: string, text: string, at: number): Promise<string> {
+  if ((g.tries ?? 0) >= 3) { await db.update('dm_gates', `id=eq.${g.id}`, { status: 'expired' }); return 'too_many_tries'; }
   if (isOptOut(text)) {
     await db.update('dm_gates', `id=eq.${g.id}`, { status: 'optout', replied_at: iso(at) });
     await db.insert('contacts', { workspace_id: acc.workspace_id, account_id: acc.id, ig_user_id: senderId, username: g.username, opted_out: true }, { onConflict: 'account_id,ig_user_id' });
@@ -23,7 +24,7 @@ async function applyReply(db: Db, acc: Acc, g: Gate, senderId: string, text: str
   if (!(await db.update('dm_gates', `id=eq.${g.id}&status=eq.waiting`, { status: 'ready', replied_at: iso(at) }))) return 'gate_update_failed';
   // comment_at is set 6 days back so the normal 7 day rule becomes a 24h deadline from the reply.
   await db.insert('dm_jobs', {
-    workspace_id: acc.workspace_id, account_id: acc.id, comment_id: `${g.comment_id}:link`, campaign_id: g.campaign_id, status: 'queued',
+    workspace_id: acc.workspace_id, account_id: acc.id, comment_id: `${g.comment_id}:link${g.tries ?? 0}`, campaign_id: g.campaign_id, status: 'queued',
     stage: 'link', recipient_id: senderId, from_id: senderId, username: g.username, reel_id: g.reel_id,
     deadline_at: iso(at + DAY), comment_at: iso(at - 6 * DAY), decision: { stage: 'link' },
   }, { onConflict: 'comment_id', ignoreDuplicates: true });
@@ -33,7 +34,7 @@ async function applyReply(db: Db, acc: Acc, g: Gate, senderId: string, text: str
 async function one(db: Db, m: MessageRow, now: number): Promise<string> {
   const [acc] = await db.select<Acc>('accounts', `ig_user_id=eq.${enc(m.ig_user_id)}&select=id,workspace_id,status&limit=1`);
   if (!acc || acc.status !== 'active') return 'no_account';
-  const [g] = await db.select<Gate>('dm_gates', `account_id=eq.${acc.id}&igsid=eq.${enc(m.sender_id)}&status=eq.waiting&order=created_at.desc&limit=1&select=id,comment_id,campaign_id,username,reel_id`);
+  const [g] = await db.select<Gate>('dm_gates', `account_id=eq.${acc.id}&igsid=eq.${enc(m.sender_id)}&status=eq.waiting&order=created_at.desc&limit=1&select=id,comment_id,campaign_id,username,reel_id,tries`);
   if (!g) return 'no_gate';
   return applyReply(db, acc, g, m.sender_id, m.text, now);
 }
@@ -55,7 +56,7 @@ export async function pollGates(raw: Db, env: Env, now: number, log: string[]): 
     insert: (t, r, o) => { calls++; return raw.insert(t, r, o); },
     update: (t, q, p) => { calls++; return raw.update(t, q, p); },
   };
-  const [g] = await db.select<Gate & { account_id: string; igsid: string; created_at: string }>('dm_gates', `status=eq.waiting&created_at=gte.${iso(now - 3 * DAY)}&order=polled_at.asc.nullsfirst&limit=1&select=id,account_id,comment_id,campaign_id,username,reel_id,igsid,created_at`);
+  const [g] = await db.select<Gate & { account_id: string; igsid: string; created_at: string; replied_at: string | null }>('dm_gates', `status=eq.waiting&created_at=gte.${iso(now - 3 * DAY)}&order=polled_at.asc.nullsfirst&limit=1&select=id,account_id,comment_id,campaign_id,username,reel_id,igsid,created_at,replied_at,tries`);
   if (!g) return calls;
   await db.update('dm_gates', `id=eq.${g.id}`, { polled_at: iso(now) });
   const [acc] = await db.select<Acc>('accounts', `id=eq.${g.account_id}&select=id,workspace_id,status,mode,ig_user_id&limit=1`);
@@ -64,7 +65,7 @@ export async function pollGates(raw: Db, env: Env, now: number, log: string[]): 
   if (!tok) return calls;
   const msgs = await listRecentFromUser(acc.ig_user_id, g.igsid, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)));
   if (!msgs) { log.push('poll api failed'); return calls; }
-  const since = Date.parse(g.created_at);
+  const since = Date.parse(g.replied_at ?? g.created_at);
   const reply = msgs.filter((m) => m.from === g.igsid && m.at > since).sort((a, b) => a.at - b.at)[0];
   if (!reply) { log.push('poll none'); return calls; }
   log.push(`poll ${await applyReply(db, acc, g, g.igsid, reply.text, reply.at)}`);

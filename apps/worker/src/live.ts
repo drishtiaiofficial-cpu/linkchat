@@ -1,13 +1,13 @@
 import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
-import { sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
+import { isFollowing, sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
 import { raiseAlert } from './alerts.js';
 import type { Env } from './index.js';
 
-interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
+interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -30,14 +30,16 @@ export function liveConfig(acc: Acc, now: number) {
 }
 
 /** First message of the button flow: never contains a link. A custom text is used only if it is clean. */
-export function gateText(camp: Camp, username: string | null): string {
+export function gateText(camp: Camp, username: string | null, handle?: string | null): string {
   const name = safeName(username);
   const custom = (camp.gate_text ?? '').trim();
   const bad = /https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i.test(custom);
   if (custom && custom.length <= 400 && countWords(custom) <= 25 && countEmoji(custom) <= 1 && !bad) return custom.split('{name}').join(name ?? 'there');
+  const h = safeName(handle);
+  if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}! Follow ${h ? `@${h}` : 'us'} first, then tap the button to get the link.`;
   return `Hey${name ? ` ${name}` : ''}! Want the link? Tap the button below.`;
 }
-const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || 'Send me the link';
+const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? 'I followed' : 'Send me the link');
 
 /** Live sending: at most one DM per account per cron tick. Off unless the LIVE_ENABLED secret is "true". Returns DB calls used. */
 export async function runLive(raw: Db, env: Env, now: number, log: string[]): Promise<number> {
@@ -74,7 +76,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow`)).map((c) => [c.id, c]));
   const [qs] = await db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`);
   const saved = qs?.state ?? {};
 
@@ -109,7 +111,9 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
     const useGate = !isLink && camp?.flow === 'gate';
     const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username }) : null;
-    const text = !camp ? null : useGate ? gateText(camp, row.username) : r && r.ok ? r.text : null;
+    const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
+    const handle = safeName(acc.handle);
+    const text = !camp ? null : nudge ? `Almost there! Please follow ${handle ? `@${handle}` : 'us'} first, then tap the button again.` : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
     if (!camp || !text || (isLink && !row.recipient_id)) {
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
@@ -122,14 +126,22 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
         res = await sendDm(acc.ig_user_id, token, to, { text, quick_replies: [{ content_type: 'text', title: buttonTitle(camp), payload: 'LINK' }] });
         via = 'button';
         if (!res.ok && res.error === 'SEND_FAILED') { res = await sendDm(acc.ig_user_id, token, to, { text: `${text} Reply YES.` }); via = 'text'; }
+      } else if (nudge) {
+        res = await sendDm(acc.ig_user_id, token, to, { text, quick_replies: [{ content_type: 'text', title: buttonTitle(camp), payload: 'LINK' }] });
+        via = 'nudge';
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
       touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
-      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
+      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
       if (!isLink) await db.update('comments', `comment_id=eq.${enc(row.comment_id)}`, { status: res.ok ? 'sent' : 'failed' });
       if (res.ok && useGate && row.from_id) {
         await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via });
       }
-      if (res.ok && isLink) await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link$/, ''))}`, { status: 'delivered', delivered_at: iso(now) });
+      const origComment = row.comment_id.replace(/:link\d*$/, '');
+      if (res.ok && isLink && !nudge) await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}`, { status: 'delivered', delivered_at: iso(now) });
+      if (res.ok && nudge) {
+        const [gt] = await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}&select=tries&limit=1`);
+        await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}`, { status: 'waiting', replied_at: iso(now), tries: (gt?.tries ?? 0) + 1 });
+      }
       if (!res.ok && STOP.has(res.error)) stopWhy = res.error;
       log.push(res.ok ? `sent ${tag} ${isLink ? 'link' : useGate ? `gate:${via}` : 'direct'}` : `send failed ${tag} ${res.detail}`);
     }
