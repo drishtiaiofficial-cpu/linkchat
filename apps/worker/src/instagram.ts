@@ -94,3 +94,19 @@ export async function listRecentFromUser(igId: string, userId: string, token: st
   const b = (await res.json().catch(() => ({}))) as { data?: { messages?: { data?: { from?: { id?: string }; created_time?: string; message?: string }[] } }[] };
   return (b.data ?? []).flatMap((c) => c.messages?.data ?? []).map((m) => ({ from: m.from?.id ?? '', at: Date.parse(String(m.created_time ?? '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), text: m.message ?? '' }));
 }
+
+export async function sendPublicReply(commentId: string, token: string, text: string): Promise<SendOutcome> {
+  const q = new URLSearchParams({ access_token: token });
+  let res: Response;
+  try {
+    res = await fetch(`${G}/${commentId}/replies?${q}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text }) });
+  } catch { return { ok: false, error: 'NETWORK', detail: 'network' }; }
+  if (res.ok) return { ok: true };
+  const b = (await res.json().catch(() => ({}))) as { error?: { code?: number; error_subcode?: number; message?: string } };
+  const code = b.error?.code ?? 0;
+  const detail = `${res.status}/${code}/${b.error?.error_subcode ?? 0} ${String(b.error?.message ?? '').replace(/\s+/g, ' ').slice(0, 150)}`.trim();
+  if (res.status === 429 || [4, 17, 32, 613].includes(code)) return { ok: false, error: 'RATE_LIMIT', detail };
+  if (code === 190 || code === 102) return { ok: false, error: 'TOKEN_INVALID', detail };
+  if (code === 368) return { ok: false, error: 'BLOCKED', detail };
+  return { ok: false, error: 'SEND_FAILED', detail };
+}

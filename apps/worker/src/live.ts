@@ -1,13 +1,13 @@
-import { AccountQueue, DEFAULT_SAFETY, compose, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
+import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, compose, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
-import { sendDm, type DmTarget, type SendOutcome } from './instagram.js';
+import { sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
 import { raiseAlert } from './alerts.js';
 import type { Env } from './index.js';
 
-interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null }
+interface Acc { id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string }
 
 const DAY = 86_400_000;
@@ -51,6 +51,7 @@ export async function runLive(raw: Db, env: Env, now: number, log: string[]): Pr
   const accs = await db.select<Acc>('accounts', 'mode=eq.live&status=eq.active&select=*&limit=2');
   for (const acc of accs) {
     try { await liveOne(db, env, acc, now, log); } catch (e) { log.push(`live error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
+    try { await pubReply(db, env, acc, now, log); } catch (e) { log.push(`pub error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
   }
   return calls;
 }
@@ -73,7 +74,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment`)).map((c) => [c.id, c]));
   const [qs] = await db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`);
   const saved = qs?.state ?? {};
 
@@ -87,10 +88,16 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   // The link message of the button flow is a reply to a person who already answered, so it has its own person key.
   for (const j of jobs) q.enqueue(j.id, j.reel_id ?? 'none', j.stage === 'link' ? `${j.from_id ?? j.id}#link` : j.from_id ?? j.id, Date.parse(j.comment_at));
 
+  // Short gap only for the link a person asked for (never below the hard floor); a first message never uses it.
+  let touched = false;
+  const origNext = q.state.nextAllowedAt;
+  const hasLink = jobs.some((j) => j.stage === 'link');
+  if (hasLink && q.state.lastSentAt) q.state.nextAllowedAt = Math.min(origNext, q.state.lastSentAt + Math.max(HARD_FLOOR_GAP_SECONDS, acc.link_gap_seconds ?? 0) * 1000);
   const p = q.prepare(now);
+  const held = p.kind === 'ready' && hasLink && byId.get(p.job.id)?.stage !== 'link';
   log.push(`live ${tag} jobs=${jobs.length} ${p.kind}${p.kind === 'wait' ? `:${p.reason}` : ''}`);
   let stopWhy: string | null = null;
-  if (p.kind === 'ready') {
+  if (p.kind === 'ready' && !held) {
     const row = byId.get(p.job.id)!;
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
@@ -98,7 +105,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username }) : null;
     const text = !camp ? null : useGate ? gateText(camp, row.username) : r && r.ok ? r.text : null;
     if (!camp || !text || (isLink && !row.recipient_id)) {
-      q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
+      touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
     } else if (await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'sending', message: text, attempts: 1 })) {
       // Marked before the Meta call: a crash can never cause a second DM for the same job.
@@ -110,8 +117,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
         via = 'button';
         if (!res.ok && res.error === 'SEND_FAILED') { res = await sendDm(acc.ig_user_id, token, to, { text: `${text} Reply YES.` }); via = 'text'; }
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
-      q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
-      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: null } : { status: 'failed', sent_at: iso(now), error: res.detail });
+      touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
+      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
       if (!isLink) await db.update('comments', `comment_id=eq.${enc(row.comment_id)}`, { status: res.ok ? 'sent' : 'failed' });
       if (res.ok && useGate && row.from_id) {
         await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via });
@@ -125,6 +132,43 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   for (const j of gone) await db.update('dm_jobs', `id=eq.${j.id}`, { status: 'skipped', error: j.status === 'expired' ? 'expired' : j.skipReason });
   const expired = gone.filter((j) => j.status === 'expired').map((j) => byId.get(j.id)!).filter((j) => j.stage !== 'link').map((j) => j.comment_id);
   if (expired.length) await db.update('comments', `comment_id=${inList(expired)}`, { status: 'expired' });
-  await db.insert('queue_state', { account_id: id, state: { nextAllowedAt: q.state.nextAllowedAt, runStart: q.state.runStart }, updated_at: iso(now) }, { onConflict: 'account_id' });
+  await db.insert('queue_state', { account_id: id, state: { nextAllowedAt: touched ? q.state.nextAllowedAt : origNext, runStart: q.state.runStart }, updated_at: iso(now) }, { onConflict: 'account_id' });
   if (stopWhy) await stop(stopWhy);
+}
+
+const PUB_DEFAULTS = ['Sent! Check your DMs 📩', 'Done, check your inbox!', 'Just sent you a DM!', 'Check your DMs, it is there!'];
+const PUB_PER_HOUR = 40;
+const inQuiet = (now: number) => {
+  const h = Math.floor(((now + 330 * 60_000) % DAY) / 3_600_000);
+  return h >= DEFAULT_SAFETY.quietStartHour && h < DEFAULT_SAFETY.quietEndHour;
+};
+
+/** Public comment reply text: own variants only if clean (short, one emoji, no link, no @); the pick varies per comment. */
+export function pubText(variants: string[] | null | undefined, commentId: string): string {
+  const ok = (variants ?? []).map((v) => v.trim()).filter((v) => v && v.length <= 80 && countEmoji(v) <= 1 && !/https?:|www\.|@|\w\.(com|in|me|io|link|app|co)\b/i.test(v));
+  const list = ok.length ? ok : PUB_DEFAULTS;
+  let h = 0;
+  for (const c of commentId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return list[h % list.length]!;
+}
+
+/** At most one public reply per tick per account, only after the DM went out, with its own slower gap and hourly cap. */
+export async function pubReply(db: Db, env: Env, acc: Acc, now: number, log: string[]): Promise<void> {
+  if (inQuiet(now)) return;
+  const [job] = await db.select<{ id: string; comment_id: string; campaign_id: string | null }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.pending&order=sent_at.asc&limit=1&select=id,comment_id,campaign_id`);
+  if (!job) return;
+  const recent = await db.select<{ pub_at: string }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.sent&pub_at=gte.${iso(now - 3_600_000)}&order=pub_at.desc&limit=60&select=pub_at`);
+  const gap = Math.max(60, acc.pub_gap_seconds ?? 0) * 1000;
+  if (recent.length >= PUB_PER_HOUR || (recent[0] && now - Date.parse(recent[0].pub_at) < gap)) return;
+  const [camp] = job.campaign_id ? await db.select<{ reply_comment: boolean | null; reply_variants: string[] | null }>('campaigns', `id=eq.${job.campaign_id}&select=reply_comment,reply_variants&limit=1`) : [];
+  if (!camp?.reply_comment) { await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: 'skipped' }); return; }
+  const [tok] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${acc.id}&select=token_enc&limit=1`);
+  if (!tok || !acc.ig_user_id) return;
+  const res = await sendPublicReply(job.comment_id, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)), pubText(camp.reply_variants, job.comment_id));
+  await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: res.ok ? 'sent' : 'failed', pub_at: iso(now) });
+  log.push(res.ok ? `pub sent ${acc.id.slice(0, 8)}` : `pub failed ${acc.id.slice(0, 8)} ${res.detail}`);
+  if (!res.ok && STOP.has(res.error)) {
+    await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_comment: false });
+    await raiseAlert(db, { key: `pub_problem:${acc.id}`, kind: 'pub_problem', severity: 'warn', message: `Public replies were switched off automatically: ${res.error}`, account_id: acc.id, workspace_id: acc.workspace_id }, now);
+  }
 }
