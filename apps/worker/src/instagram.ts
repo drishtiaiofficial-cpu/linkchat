@@ -110,3 +110,12 @@ export async function sendPublicReply(commentId: string, token: string, text: st
   if (code === 368) return { ok: false, error: 'BLOCKED', detail };
   return { ok: false, error: 'SEND_FAILED', detail };
 }
+
+/** Debug probe: can our token read the follow status of a person who interacted with us? Returns flags only. */
+export async function probeFollow(userId: string, token: string): Promise<Record<string, unknown>> {
+  const q = new URLSearchParams({ fields: 'username,is_user_follow_business,is_business_follow_user', access_token: token });
+  const res = await fetch(`${G}/${userId}?${q}`);
+  const b = (await res.json().catch(() => ({}))) as { username?: string; is_user_follow_business?: boolean; is_business_follow_user?: boolean; error?: { code?: number; message?: string } };
+  if (!res.ok) return { ok: false, status: res.status, code: b.error?.code ?? 0, err: String(b.error?.message ?? '').slice(0, 100) };
+  return { ok: true, user: b.username ?? null, follows_us: b.is_user_follow_business ?? null, we_follow: b.is_business_follow_user ?? null };
+}
