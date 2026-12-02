@@ -1,0 +1,6 @@
+/* layout v2: page scrolls naturally, no locked heights, no blank strip */
+html,body{height:auto;min-height:100%;overflow:visible;overscroll-behavior-y:auto}
+body{min-height:100vh;min-height:100dvh}
+.shell{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
+.shell>main.n-main{flex:1;min-height:0;overflow:visible}
+.n-bar{position:sticky;top:0;z-index:20}
