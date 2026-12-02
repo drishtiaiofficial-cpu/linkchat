@@ -227,9 +227,10 @@ async function toggleMode(){
 /* shell */
 function render(){
   var v=S.view,a=acc();
-  $('vSet').hidden=v!=='settings';$('view').hidden=v==='settings';
-  Array.prototype.forEach.call(document.querySelectorAll('.n-dock button'),function(b){b.setAttribute('aria-current',String(b.getAttribute('data-go')===(v==='settings'?'settings':'home')))});
+  $('vSet').hidden=v!=='settings';$('view').hidden=(v==='settings'||v==='leads');if($('vLeads'))$('vLeads').hidden=v!=='leads';
+  Array.prototype.forEach.call(document.querySelectorAll('.n-dock button'),function(b){b.setAttribute('aria-current',String(b.getAttribute('data-go')===(v==='settings'?'settings':v==='leads'?'leads':'home')))});
   $('nAcc').textContent=a?'@'+a.handle:'Connect';
+  if(v==='leads'){if(window.LC_leads)window.LC_leads(S,$('vLeads'),a);return}
   if(v==='settings'){$('vSetDyn').innerHTML=setHtml();return}
   if(v==='edit'&&S.ed){$('view').innerHTML=editHtml();refresh();return}
   $('view').innerHTML=homeHtml();
@@ -244,7 +245,7 @@ function accDialog(){
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-go')){S.view=b.getAttribute('data-go')==='settings'?'settings':'home';render();window.scrollTo(0,0)}
+  if(b.hasAttribute('data-go')){var g=b.getAttribute('data-go');S.view=g==='settings'?'settings':g==='leads'?'leads':'home';render();window.scrollTo(0,0)}
   else if(b.hasAttribute('data-open'))openEditor(b.getAttribute('data-open')||null);
   else if(b.hasAttribute('data-back')){S.view='home';render()}
   else if(b.hasAttribute('data-save'))save();

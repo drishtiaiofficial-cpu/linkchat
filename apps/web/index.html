@@ -396,6 +396,7 @@ a.abtn,a.n-cta{display:grid;place-items:center;text-decoration:none}
 </style>
 <link rel="stylesheet" href="/preview.css?v=n2">
 <link rel="stylesheet" href="/layout.css?v=n1">
+<link rel="stylesheet" href="/leads.css?v=n1">
 </head>
 <body>
 <script>try{if(localStorage.getItem('lc_was')){document.body.classList.add('authed');document.body.dataset.role=localStorage.getItem('lc_role')||''}}catch(e){}</script>
@@ -431,13 +432,14 @@ a.abtn,a.n-cta{display:grid;place-items:center;text-decoration:none}
   </header>
   <main class="n-main">
     <div id="view"></div>
+    <section id="vLeads" hidden></section>
     <section id="vSet" hidden>
       <div class="n-hero"><h1>Settings</h1></div>
       <div id="vSetDyn"></div>
       <div class="card n-s"><h3>Your login</h3><div id="acEmail" style="font-weight:600;word-break:break-all"></div><div class="n-sub">Role: <span id="acRole"></span></div><button class="abtn alt" id="acOut" type="button">Sign out</button><button class="abtn alt" id="acOutAll" type="button">Sign out everywhere</button><div id="devAcc"></div><button class="abtn alt" id="acAdd" type="button">Add another login</button></div>
     </section>
   </main>
-  <nav class="n-dock" aria-label="Main"><button type="button" data-go="home" aria-current="true">Posts</button><button type="button" data-go="settings" aria-current="false">Settings</button></nav>
+  <nav class="n-dock" aria-label="Main"><button type="button" data-go="home" aria-current="true">Posts</button><button type="button" data-go="leads" aria-current="false">Leads</button><button type="button" data-go="settings" aria-current="false">Settings</button></nav>
 </div>
 <div class="n-toast" id="nToast" role="status"></div>
 <div id="swSheet" role="dialog" aria-modal="true" aria-label="Accounts"><div id="swScrim"></div>
@@ -449,7 +451,8 @@ a.abtn,a.n-cta{display:grid;place-items:center;text-decoration:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/auth.js?v=n1"></script>
 <script src="/collection.js?v=n1"></script>
+<script src="/leads.js?v=n1"></script>
 <script src="/preview.js?v=n2"></script>
-<script src="/app.js?v=n6"></script>
+<script src="/app.js?v=n7"></script>
 </body>
 </html>
