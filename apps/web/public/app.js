@@ -195,7 +195,7 @@ function setHtml(){
     fld('Messages per person per post per day','<input data-a="person_daily_max" inputmode="numeric" value="'+esc(a.person_daily_max==null?'':a.person_daily_max)+'" placeholder="3">','1 to 3.','person_daily_max')+
     '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></div>';
   }
-  if(role()==='owner')h+='<div class="card n-s"><h3>Owner Console</h3><p class="n-sub">Team, access requests, alerts and activity log.</p><a class="abtn alt n-cta" href="/legacy.html">Open Owner Console</a></div>';
+  if(role()==='owner')h+='<div class="card n-s"><h3>Owner Console</h3><p class="n-sub">Team, access requests, alerts and activity log.</p><a class="abtn alt n-cta" href="/owner.html">Open Owner Console</a></div>';
   return h;
 }
 async function saveLimits(){

@@ -1,0 +1,13 @@
+.oc-dock{grid-template-columns:repeat(4,1fr)}
+.oc-tag{font-size:11px;color:var(--tan);border:1px solid var(--tan);border-radius:99px;padding:1px 8px;margin-left:8px;font-weight:600}
+.oc-t{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}
+.oc-t div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;font-size:12px;color:var(--muted)}
+.oc-t b{display:block;font-size:24px;color:var(--ink)}
+.oc-row,.oc-add{display:grid;gap:8px;padding:12px 14px;margin:0 0 8px}
+.oc-row small,.oc-add small{display:block;color:var(--muted)}
+.oc-row select,.oc-add input,.oc-add select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit;width:100%;box-sizing:border-box}
+.oc-row button,.oc-add button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.oc-b{display:inline-block;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--tan) 15%,transparent);color:var(--tan);font-size:12px;font-weight:700}
+.oc-h{margin:18px 2px 8px}
+.oc-sw{display:flex;align-items:center;gap:10px}
+#ocBody{padding-bottom:90px}
