@@ -148,7 +148,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       let via = 'text';
       if (useGate || nudge) {
         const prof = handle ? { kind: 'url' as const, title: 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
-        const tap = { kind: 'postback' as const, title: buttonTitle(camp), payload: 'LINK' };
+        const tap = { kind: 'postback' as const, title: nudge ? "I'm following ✅" : buttonTitle(camp), payload: 'LINK' };
         const out = await sendWithButtons(acc.ig_user_id, token, to, text, camp.require_follow && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
