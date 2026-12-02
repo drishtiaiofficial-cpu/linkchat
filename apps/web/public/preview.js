@@ -1,0 +1,27 @@
+(function(){
+'use strict';
+var st=1;
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function av(n){return '<i class="ig-av">'+esc(String(n||'?').charAt(0).toUpperCase())+'</i>'}
+function bub(t,link){var h=esc(t).replace(/\n/g,'<br>');if(link)h=h.split(esc(link)).join('<span class="ig-ln">'+esc(link)+'</span>');return '<div class="ig-b">'+h+'</div>'}
+function btns(a){return '<div class="ig-bt">'+a.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>'}
+function top(h){return '<div class="ig-top">'+av(h)+'<b>'+esc(h)+'</b></div>'}
+window.LC_igStage=function(n){st=n};
+window.LC_igPrev=function(c){
+  var kinds=c.gate?['c','g','l']:['c','l'],names=c.gate?['Comment','Button DM','Link DM']:['Comment','Link DM'];
+  if(st>kinds.length)st=kinds.length;
+  var k=kinds[st-1],body,help;
+  if(k==='c'){
+    body='<div class="ig-top"><b>Comments</b></div><div class="ig-cm">'+av('A')+'<div><b>alex</b> '+esc(c.kw)+'<small>2m &nbsp; Reply</small></div></div>'+
+      (c.pub?'<div class="ig-cm ig-rp">'+av(c.h)+'<div><b>'+esc(c.h)+'</b> '+esc(c.pub)+'<small>just now</small></div></div>':'');
+    help='Someone comments your word on your post.'+(c.pub?' You also reply publicly.':'');
+  }else if(k==='g'){
+    body=top(c.h)+bub(c.first)+btns(c.follow?['Visit Profile',c.btn]:[c.btn])+(c.follow?'<div class="ig-tap">If they tap without following</div>'+bub(c.nudge)+btns(['Visit Profile',c.btn]):'');
+    help='They get this DM right away. The link is sent only after they tap the button.';
+  }else{
+    body=top(c.h)+(c.gate?'<div class="ig-tap">After they tap</div>':'')+bub(c.linkMsg,c.link);
+    help=c.gate?'The link arrives in the same chat.':'They get the link directly in DM.';
+  }
+  return '<div class="ig-tabs">'+names.map(function(t,i){return '<button type="button" data-pv="'+(i+1)+'" aria-pressed="'+(st===i+1)+'">'+(i+1)+'. '+t+'</button>'}).join('')+'</div><div class="ig-ph">'+body+'</div><p class="ig-help">'+esc(help)+'</p>';
+};
+})();

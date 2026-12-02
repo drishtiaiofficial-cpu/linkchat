@@ -133,7 +133,10 @@ function refresh(){
   }
   out+=bub(good[0]||'(no valid link message yet)',[]);
   if(v.reply_comment){var pr=rv.filter(function(x){return x.length<=80&&emo(x)<=1&&!URLISH.test(x)&&x.indexOf('@')<0})[0];out+='<div class="auPubB">Public reply: '+esc(pr||'built-in reply')+'</div>'}
-  root.querySelector('[data-prev]').innerHTML=out;
+  var firstTxt=g&&okCustom(g)?g.split('{name}').join('Alex'):defGate(follow,h,'Alex');
+  var nudgeTxt=n&&okCustom(n)?n.split('{handle}').join('@'+h):defNudge(h);
+  var pubTxt=rv.filter(function(x){return x.length<=80&&emo(x)<=1&&!URLISH.test(x)&&x.indexOf('@')<0})[0]||'Check your DMs! 📩';
+  root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:(String(v.keywords).split(',')[0]||'').trim()||'link',first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',linkMsg:good[0]||'(add a valid link message)',pub:v.reply_comment?pubTxt:''}):out;
 }
 function msg(t,bad){var m=document.querySelector('#nEd [data-msg]');if(m){m.textContent=t||'';m.style.color=bad?'var(--red)':'var(--green)'}}
 function collect(status){
@@ -245,6 +248,7 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-lim'))saveLimits();
   else if(b.hasAttribute('data-mode'))toggleMode();
   else if(b.hasAttribute('data-pickacc'))chooseAcc(b.getAttribute('data-pickacc'));
+  else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
 });
 document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#nEd'))refresh()});
