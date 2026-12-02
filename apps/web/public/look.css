@@ -1,0 +1,8 @@
+.n-brand{display:flex;align-items:center;gap:8px}
+.n-brand img{border-radius:8px;display:block}
+#gate{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg))}
+.gbox{padding:34px 24px 26px;border-radius:24px}
+.gbox>img{width:84px;height:84px;margin-bottom:10px;box-shadow:0 8px 24px rgba(84,52,31,.18)}
+.gbox h1{font-size:34px}
+.gbox .lgSub{color:var(--muted);margin:2px 0 14px}
+.gbox::after{content:"Turn Instagram comments into DMs";display:block;margin-top:18px;color:var(--muted);font-size:12.5px}
