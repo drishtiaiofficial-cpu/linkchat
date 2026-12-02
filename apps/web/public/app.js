@@ -103,7 +103,7 @@ function editHtml(){
   fld('Button text','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+
   sw('require_follow','Ask them to follow first',!!c.require_follow)+
   '<div class="auFol"'+(c.require_follow?'':' hidden')+'>'+fld('Follow reminder','<textarea data-f="nudge_text" rows="3" maxlength="400" placeholder="Leave empty for the default reminder">'+esc(c.nudge_text||'')+'</textarea>','Sent when they tap without following. Use {handle} for your @handle.','nudge_text')+'</div></div>'+
-  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+
+  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button>'+
   sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
   '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>'+
   '</div></details>'+
@@ -253,6 +253,7 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-lim'))saveLimits();
   else if(b.hasAttribute('data-mode'))toggleMode();
   else if(b.hasAttribute('data-pickacc'))chooseAcc(b.getAttribute('data-pickacc'));
+  else if(b.hasAttribute('data-fill')){var ed=$('nEd'),fl=window.LC_fill(),tv=ed.querySelector('[data-f="variants"]'),tr=ed.querySelector('[data-f="reply_variants"]');if(tv&&(!tv.value.trim()||confirm('Replace your link messages with ready-made ones?')))tv.value=fl.variants;if(tr&&!tr.closest('[hidden]')&&(!tr.value.trim()||confirm('Replace your public replies too?')))tr.value=fl.reply_variants;refresh();saveDraft()}
   else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
 });
