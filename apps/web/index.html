@@ -346,6 +346,53 @@ input[type=checkbox]:checked::after{transform:translateX(20px)}
 input[type=checkbox]:focus-visible{outline:3px solid color-mix(in srgb,var(--tan) 45%,transparent);outline-offset:2px}
 input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){input[type=checkbox],input[type=checkbox]::after{transition:none}}
+
+/* ---- new simple app ---- */
+.n-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.n-brand{font:700 22px Lora,serif;white-space:nowrap}.n-brand i{color:var(--tan)}
+.n-right{display:flex;align-items:center;gap:10px}
+.n-pillb{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-pillb:after{content:"\25BE";color:var(--muted);font-size:12px}
+.n-main{width:100%;max-width:980px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.n-hero h1{font-size:clamp(26px,6vw,36px);line-height:1.1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.n-hero p{color:var(--muted);margin:6px 0 16px}
+.n-sub{color:var(--muted);font-size:14px}
+.n-h{margin:22px 0 10px;font-size:18px}
+.n-note{background:color-mix(in srgb,var(--amber) 14%,var(--card));border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+.n-link{background:none;border:0;padding:0;color:var(--tan);font-weight:600;text-decoration:underline}
+.n-danger{display:block;margin:18px auto 0;color:var(--red)}
+.n-back{background:none;border:0;padding:6px 0;margin-bottom:6px;font-weight:600;color:var(--tan);font-size:16px}
+.n-b{display:inline-block;font:600 11px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:4px 9px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.n-b.run{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.n-b.pause{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.n-all{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;margin:0 0 14px;color:var(--ink)}
+.n-all b{display:block}.n-all small,.n-row small{display:block;color:var(--muted);font-size:12px}
+.n-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.n-post{position:relative;display:grid;gap:5px;align-content:start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:var(--shadow);color:var(--ink)}
+.n-post img,.n-ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:11px;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-weight:600}
+.n-post .n-b{position:absolute;top:14px;left:14px}
+.n-pm small{color:var(--muted);font-size:11px;margin-left:4px}
+.n-cap{font-size:12px;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.n-post>small{color:var(--green);font-size:11px;font-weight:600}
+.n-empty{text-align:center;padding:28px 18px;margin-top:20px}.n-empty img{border-radius:16px}.n-empty p{color:var(--muted);margin:8px 0 14px}
+a.abtn,a.n-cta{display:grid;place-items:center;text-decoration:none}
+.n-who{display:flex;gap:12px;align-items:center;margin:0 0 14px}.n-who img{width:56px;height:56px;border-radius:12px;object-fit:cover}.n-who small{display:block;color:var(--muted);font-size:13px;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-ed{display:grid;gap:16px}
+.n-pv{background:var(--soft);border-radius:20px;padding:14px;border:1px solid var(--line)}
+.n-more summary{cursor:pointer;font-weight:600;padding:6px 0;color:var(--tan)}
+.n-more[open] summary{margin-bottom:12px}
+.n-act{display:grid;gap:8px}.n-act .abtn{margin-top:0}
+.n-s{margin-bottom:14px}.n-s h3{margin-bottom:10px}
+.n-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.n-sm{width:auto!important;min-height:40px!important;margin-top:0!important;padding:0 14px!important}
+.n-acc{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:0 14px;margin-bottom:8px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;color:var(--ink)}
+.n-acc[aria-pressed=true]{border-color:var(--tan);box-shadow:0 0 0 2px color-mix(in srgb,var(--tan) 25%,transparent)}.n-acc small{color:var(--muted);font-weight:400}
+.n-dock{position:fixed;z-index:25;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+.n-dock button{min-height:52px;border:0;background:none;border-radius:14px;font-weight:600;color:var(--muted)}
+.n-dock button[aria-current=true]{color:var(--tan);background:color-mix(in srgb,var(--tan) 12%,transparent)}
+.n-toast{position:fixed;z-index:80;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;max-width:90vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:600;transition:all .25s}
+.n-toast.show{opacity:1;transform:translate(-50%,0)}.n-toast.bad{background:var(--red);color:#fff}
+@media (min-width:820px){.n-ed{grid-template-columns:1fr 320px;align-items:start}.n-ed .n-more,.n-ed .n-act,.n-ed .auMsg,.n-ed .n-danger{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -374,362 +421,31 @@ input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 <div id="lgNo" hidden><h2 id="lgNoH">Access denied</h2><p id="lgNoText" class="lgSub"></p><p><b id="lgNoMail"></b></p><button id="lgReq" type="button" hidden>Request access</button><button id="lgNoOut" type="button" class="lgLink">Sign out</button></div>
 </div></div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></symbol>
-    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
-    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M6 20v-8M12 20V4M18 20v-5"/></symbol>
-    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
-    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
-    <symbol id="i-spk" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></symbol>
-    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
-    <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8"/></symbol>
-  </defs>
-</svg>
 
-<div class="shell">
-  <header class="top">
-    <div class="brand"><img src="/icon-192.png" alt=""><span>Link<i>Chat</i></span><b class="hrole" id="hrole" hidden></b></div>
-    <div class="clock"><b id="clk">--:--:--</b><small id="dte">&nbsp;</small><small id="syn">last sync</small></div>
-    <div class="right">
-      <span class="badge">Dry-run</span>
-      <button class="iconbtn" id="profBtn" aria-label="Accounts" aria-haspopup="dialog" aria-expanded="false"><span class="lgAv" id="profAv">V</span></button>
-      <button class="iconbtn" id="bell" aria-label="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="pulse" id="pulse"></span></button>
-    </div>
+<div class="shell" id="app">
+  <header class="n-bar">
+    <div class="n-brand">Link<i>Chat</i></div>
+    <div class="n-right"><button type="button" class="n-pillb" id="nAcc">Connect</button><button class="iconbtn" id="profBtn" aria-label="Sign-in accounts" aria-haspopup="dialog" aria-expanded="false"><span class="lgAv" id="profAv">V</span></button></div>
   </header>
-
-  <div class="body">
-    <nav class="tabs" aria-label="Main">
-      <button class="tab" data-go="home" aria-current="page"><svg class="ico"><use href="#i-home"/></svg>Home</button>
-      <button class="tab" data-go="auto"><svg class="ico"><use href="#i-auto"/></svg>Automations</button>
-      <button class="tab" data-go="inbox"><svg class="ico"><use href="#i-inbox"/></svg>Inbox</button>
-      <button class="tab" data-go="stats"><svg class="ico"><use href="#i-chart"/></svg>Analytics</button>
-      <button class="tab" data-go="set"><svg class="ico"><use href="#i-gear"/></svg>Settings</button>
-    </nav>
-
-    <main>
-      <section data-view="home">
-        <div class="hero">
-          <h1 id="greet">Namaste <i>Vipul</i></h1>
-          <p id="greetSub">&nbsp;</p>
-          <div class="qlinks"><a href="https://www.instagram.com/vipulxtech/" target="_blank" rel="noopener">Instagram kholo</a><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta Developers</a></div>
-          <div class="card" id="accCard" style="margin-top:14px"><h3>Instagram accounts</h3>
-            <div id="accChips" class="chips"></div>
-            <div id="accOwner"><input id="accHandle" placeholder="@handle" autocapitalize="none" autocorrect="off">
-              <button class="abtn" id="accAdd" type="button">Add Instagram account</button><div id="accAdmin"></div></div>
-            <p id="accMsg" role="status"></p></div>
-          <div class="card" id="gapCard" style="margin-top:12px" hidden><h3>Sending speed <small id="gapWho"></small></h3>
-            <p id="gapNow"></p><div id="gapChips" class="chips"></div>
-            <div class="cuRow"><input id="gapVal" type="number" inputmode="numeric" min="1" step="1" aria-label="Gap"><select id="gapUnit" aria-label="Unit"><option value="1">seconds</option><option value="60">minutes</option></select><button class="abtn" id="gapSave" type="button" style="width:auto">Save</button></div>
-            <p id="gapNote"></p><p id="gapMsg" role="status"></p></div>
-        </div>
-
-        <div class="grid g4">
-          <div class="card"><h3>Accounts</h3><div class="big" id="accCount">0</div></div>
-          <div class="card"><h3>DMs aaj</h3><div class="big">0</div></div>
-          <div class="card"><h3>Queue</h3><div class="big">0</div></div>
-          <div class="card"><h3>Mode</h3><div class="big" style="font-size:24px">Dry-run</div></div>
-        </div>
-
-        <div class="grid g2">
-          <div class="card">
-            <h3><svg class="ico"><use href="#i-lock"/></svg>Live sending khulne mein</h3>
-            <div class="big" id="unlock">—</div>
-            <div class="sub">18 Dec 2026 se pehle sirf dry-run. Live tabhi jab Account Status clear ho.</div>
-            <div class="bar"><span id="unlockBar"></span></div>
-          </div>
-          <div class="card">
-            <h3><svg class="ico"><use href="#i-moon"/></svg>Quiet hours (IST)</h3>
-            <div class="status" id="quiet">—</div>
-            <div class="sub" id="quietSub">Raat 01:00 se 06:00 tak koi sending nahi.</div>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:12px">
-          <h3><svg class="ico"><use href="#i-shield"/></svg>Safety defaults</h3>
-          <dl class="kv">
-            <dt>DM ke beech gap</dt><dd>20 s (floor 15 s)</dd>
-            <dt>Hourly cap</dt><dd>120</dd>
-            <dt>Daily cap</dt><dd>1,500</dd>
-            <dt>Quiet hours</dt><dd>01:00 – 06:00 IST</dd>
-            <dt>AI</dt><dd>Sirf dheema ya band kar sakta hai</dd>
-          </dl>
-        </div>
-
-        <div class="sec"><h2>Preview</h2><span class="chip">DEMO DATA</span></div>
-        <div class="grid g2">
-          <div class="card">
-            <h3><svg class="ico"><use href="#i-clock"/></svg>Agla safe send</h3>
-            <div class="big" id="nextSend">—</div>
-            <div class="sub">Safety engine ka live countdown (demo).</div>
-            <div class="bar"><span id="nextBar"></span></div>
-          </div>
-          <div class="card">
-            <h3><svg class="ico"><use href="#i-chart"/></svg>Backlog forecast</h3>
-            <div class="big" id="forecast">—</div>
-            <div class="sub" id="forecastSub">&nbsp;</div>
-          </div>
-        </div>
-        <div class="grid g2">
-          <div class="card">
-            <h3>Account health</h3>
-            <div class="rings">
-              <div><div class="ring" style="--p:92"><b>92</b></div><small>Demo A</small></div>
-              <div><div class="ring amber" style="--p:71"><b>71</b></div><small>Demo B</small></div>
-              <div><div class="ring red" style="--p:38"><b>38</b></div><small>Demo C</small></div>
-            </div>
-          </div>
-          <div class="card">
-            <h3>DMs, pichhle 24 ghante</h3>
-            <div class="spark" id="spark" aria-hidden="true"></div>
-          </div>
-        </div>
-
-        <button class="panic" id="panic"><svg class="ico"><use href="#i-stop"/></svg>Panic: sab sending roko (demo)</button>
-      </section>
-
-      <section data-view="auto" hidden>
-        <div id="auRoot"></div>
-      </section>
-      <section data-view="inbox" hidden>
-        <div class="card empty"><img src="/icon-192.png" alt=""><h2>Inbox khaali hai</h2><p>Sawaal, complaint aur manual reply wale comments yahan aayenge.</p></div>
-      </section>
-      <section data-view="stats" hidden>
-        <div class="card empty"><img src="/icon-192.png" alt=""><h2>Abhi koi data nahi</h2><p>Comments, DMs aur clicks ka analytics pehla live send hone ke baad dikhega.</p></div>
-      </section>
-      <section data-view="set" hidden>
-        <div class="hero"><h1>Settings</h1></div>
-        <div class="card" style="margin-top:16px"><h3>Account</h3><div id="acEmail" style="font-weight:600;word-break:break-all"></div><div style="color:var(--muted)">Role: <span id="acRole"></span></div><button class="abtn alt" id="acOut" type="button">Sign out</button><button class="abtn alt" id="acOutAll" type="button">Sign out everywhere</button><div id="devAcc"></div><button class="abtn alt" id="acAdd" type="button">Add account</button></div>
-        <div class="card" id="custCard" style="margin-top:12px"><h3>Customize (sirf Owner)</h3>
-          <label for="cuName">Assistant ka naam</label><input type="text" id="cuName" maxlength="20" placeholder="Jenny">
-          <div class="cuRow"><img id="cuPrev" alt="" hidden><button class="abtn alt" id="cuLogoBtn" type="button" style="width:auto">DP chuno</button><button class="abtn alt" id="cuLogoClear" type="button" style="width:auto">DP hatao</button><input type="file" id="cuFile" accept="image/*" hidden></div>
-          <div>Colour</div><div class="cuRow" id="cuAcc"></div>
-          <label class="cuT"><input type="checkbox" id="cuJ" role="switch" checked> Show assistant button</label>
-          <label class="cuT"><input type="checkbox" id="cuL" role="switch" checked> Show quick links</label>
-          <button class="abtn" id="cuSave" type="button">Save (sabko dikhega)</button><p id="cuMsg" role="status"></p></div>
-        <div class="card" id="admCard" style="margin-top:12px"><h3>Admins (sirf Owner)</h3><div id="admList"></div>
-          <input id="admEmail" type="email" inputmode="email" placeholder="Gmail daalo">
-          <div class="cuRow"><select id="admRole"><option value="admin">Admin</option><option value="viewer">Viewer</option></select><button class="abtn" id="admAdd" type="button" style="width:auto">Add karo</button></div>
-          <button class="abtn alt admDanger" id="admKill" type="button">Sabka access band</button><p id="admMsg" role="status"></p></div>
-        <div class="card" id="reqCard" style="margin-top:12px"><h3>Access requests <small id="reqN"></small></h3>
-          <label class="cuT"><input type="checkbox" id="reqOn" role="switch"> Allow new people to request access</label>
-          <div id="reqList"></div><h4 style="margin:14px 0 4px">Blocked</h4><div id="blkList"></div><p id="reqMsg" role="status"></p></div>
-        
-        <div class="card" id="secCard" style="margin-top:12px"><h3>Security alerts <small id="secN"></small></h3><div id="secList"><p>Load ho raha hai...</p></div><button class="abtn alt" id="secTest" type="button">Test alert banao</button><p id="secMsg" role="status"></p></div>
-        <div class="card" id="actCard" style="margin-top:12px"><h3>Activity log</h3><div id="actList"><p>Load ho raha hai...</p></div></div>
-        <div class="card" style="margin-top:16px">
-          <h3>Theme</h3>
-          <div class="seg" role="group" aria-label="Theme">
-            <button data-theme="auto" aria-pressed="true">Auto</button>
-            <button data-theme="light" aria-pressed="false">Light</button>
-            <button data-theme="dark" aria-pressed="false">Dark</button>
-          </div>
-        </div>
-        <div class="card" style="margin-top:12px">
-          <h3>Bhasha</h3>
-          <div class="seg" role="group" aria-label="Language">
-            <button aria-pressed="true">Hinglish</button>
-            <button aria-pressed="false" disabled>हिंदी (jaldi)</button>
-            <button aria-pressed="false" disabled>English (jaldi)</button>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+  <main class="n-main">
+    <div id="view"></div>
+    <section id="vSet" hidden>
+      <div class="n-hero"><h1>Settings</h1></div>
+      <div id="vSetDyn"></div>
+      <div class="card n-s"><h3>Your login</h3><div id="acEmail" style="font-weight:600;word-break:break-all"></div><div class="n-sub">Role: <span id="acRole"></span></div><button class="abtn alt" id="acOut" type="button">Sign out</button><button class="abtn alt" id="acOutAll" type="button">Sign out everywhere</button><div id="devAcc"></div><button class="abtn alt" id="acAdd" type="button">Add another login</button></div>
+    </section>
+  </main>
+  <nav class="n-dock" aria-label="Main"><button type="button" data-go="home" aria-current="true">Posts</button><button type="button" data-go="settings" aria-current="false">Settings</button></nav>
 </div>
-
-<button class="fab" id="fab" aria-label="Jenny kholo" aria-haspopup="dialog"><svg class="ico"><use href="#i-spark"/></svg></button>
-<div class="scrim" id="scrim"></div>
-
-<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Jenny" inert>
-  <div class="grab" id="grab" role="button" aria-label="Expand or collapse"><i></i></div>
-  <div class="sh-head">
-    <div class="avatar" aria-hidden="true">J</div>
-    <div class="grow"><b>Jenny</b><small>LinkChat ki assistant · preview mode</small></div>
-    <button class="iconbtn" id="expand" type="button" aria-label="Expand or shrink"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-    <button class="iconbtn" id="close" aria-label="Band karo"><svg class="ico"><use href="#i-x"/></svg></button>
-  </div>
-  <div class="msgs" id="msgs" aria-live="polite"></div>
-  <div class="quick" id="quick">
-    <button data-q="report">📋 Report</button>
-    <button data-q="work">✅ Aaj ka kaam</button>
-    <button data-q="queue">⏳ Queue</button>
-    <button data-q="safety">🛡️ Safety check</button>
-  </div>
-  <form class="compose" id="form" autocomplete="off">
-    <button type="button" class="iconbtn" id="mic" aria-label="Bolkar poochho"><svg class="ico"><use href="#i-mic"/></svg></button>
-    <input id="inp" type="text" placeholder="Jenny se poochho…" enterkeyhint="send" aria-label="Jenny se poochho">
-    <button type="button" class="iconbtn" id="spk" aria-pressed="false" aria-label="Jawab sunao"><svg class="ico"><use href="#i-spk"/></svg></button>
-    <button type="submit" class="iconbtn send" aria-label="Bhejo"><svg class="ico"><use href="#i-send"/></svg></button>
-  </form>
-</aside>
-<div class="toast" id="toast" role="status"></div>
-
-<div id="ptr" aria-hidden="true"><div class="ptrC"></div></div>
+<div class="n-toast" id="nToast" role="status"></div>
 <div id="swSheet" role="dialog" aria-modal="true" aria-label="Accounts"><div id="swScrim"></div>
 <div class="swBox"><div class="swGrab"></div><div class="swHead"><b>Accounts</b><button type="button" id="swClose" class="iconbtn" aria-label="Close">&#10005;</button></div>
 <div id="swList"></div>
 <button class="abtn alt" id="swAdd" type="button">Add account</button>
 <button class="abtn alt admDanger" id="swOut" type="button">Sign out</button></div></div>
-<script src="/config.js?v=1795235169"></script>
+<script src="/config.js?v=n1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="/auth.js?v=1795235169"></script>
-<script src="/brand.js?v=1795235169"></script>
-<script src="/admin.js?v=1795235169"></script>
-<script src="/accounts.js?v=1795235169"></script>
-<script src="/gap.js?v=1795235169"></script>
-<script src="/swipe.js?v=1795235169"></script>
-<script src="/ptr.js?v=1795235169"></script>
-<script src="/sheet.js?v=1795235169"></script>
-<script src="/requests.js?v=1795235169"></script>
-<script src="/activity.js?v=1795235169"></script>
-<script src="/security.js?v=1795235169"></script>
-<script src="/custom.js?v=c2"></script>
-
-<script>
-(function(){
-  'use strict';
-  var TZ='Asia/Kolkata';
-  var $=function(id){return document.getElementById(id)};
-  var fTime=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-  var fDate=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'short',year:'numeric'});
-  var fHour=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'numeric',hour12:false});
-  var UNLOCK=Date.parse('2026-12-18T00:00:00+05:30');
-  var START=Date.parse('2026-11-18T00:00:00+05:30');
-  var lastSync=Date.now(),lastGreet='';
-
-  function istHour(d){return parseInt(fHour.format(d),10)%24}
-  function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('show')},2600)}
-
-  function greeting(h){
-    if(h>=5&&h<12)return ['Good Morning','Naya din, naya kaam. Chalo shuru karein.'];
-    if(h>=12&&h<17)return ['Good Afternoon','Sab kuch shaant aur control mein hai.'];
-    if(h>=17&&h<22)return ['Good Evening','Din ka hisaab dekh lo, baaki main sambhal rahi hoon.'];
-    return ['Good Night','Itni raat tak? Sending to band hi hai, aaram karo.'];
-  }
-
-  function tick(){
-    var now=new Date();
-    $('clk').textContent=fTime.format(now);
-    $('dte').textContent=fDate.format(now)+' IST';
-    var g=greeting(istHour(now));
-    if(g[0]!==lastGreet){lastGreet=g[0];$('greet').innerHTML=g[0]+', <i>Vipul</i>';$('greetSub').textContent=g[1]}
-    var age=Math.round((Date.now()-lastSync)/1000);
-    $('syn').textContent='last sync '+age+' s ago';
-    $('pulse').className='pulse'+(age>60?' red':age>20?' amber':'');
-    var left=UNLOCK-now.getTime();
-    if(left<=0){$('unlock').textContent='Date aa gayi';$('unlockBar').style.width='100%'}
-    else{
-      var d=Math.floor(left/864e5),hh=Math.floor(left%864e5/36e5),mm=Math.floor(left%36e5/6e4);
-      $('unlock').textContent=d+' din '+hh+' ghante '+mm+' min';
-      $('unlockBar').style.width=Math.min(100,Math.max(0,(now.getTime()-START)/(UNLOCK-START)*100)).toFixed(1)+'%';
-    }
-    var h=istHour(now),q=h>=1&&h<6,qe=$('quiet');
-    qe.textContent=q?'Abhi quiet hours chal rahe hain':'Abhi sending allowed (dry-run)';
-    qe.className='status'+(q?' wait':'');
-    $('quietSub').textContent=q?'06:00 IST tak queue ruki rahegi.':'Raat 01:00 se 06:00 tak koi sending nahi.';
-  }
-  setInterval(function(){if(!document.hidden)tick()},1000);
-  setInterval(function(){if(!document.hidden)lastSync=Date.now()},10000);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
-
-  var demoLeft=0,demoTotal=20;
-  function nextSend(){
-    if(demoLeft<=0){demoTotal=15+Math.floor(Math.random()*11);demoLeft=demoTotal}
-    $('nextSend').textContent=demoLeft+' s';
-    $('nextBar').style.width=((demoTotal-demoLeft)/demoTotal*100)+'%';
-    demoLeft--;
-  }
-  setInterval(function(){if(!document.hidden)nextSend()},1000);nextSend();
-  var qn=240,gap=20,secs=qn*gap,hrs=Math.floor(secs/3600),mins=Math.round(secs%3600/60);
-  $('forecast').textContent='~'+(hrs?hrs+' ghante ':'')+mins+' min';
-  $('forecastSub').textContent=qn+' DMs queue mein, '+gap+' s gap par. 7 din ki deadline ke andar.';
-  var bars=[2,1,0,0,0,0,3,6,9,12,14,11,8,10,13,15,12,9,7,10,14,11,6,4],sp=$('spark');
-  bars.forEach(function(v){var s=document.createElement('span');s.style.height=Math.max(5,v/15*100)+'%';s.title=v+' DMs';sp.appendChild(s)});
-  $('panic').addEventListener('click',function(){toast('Preview mode: abhi kuch bhej hi nahi raha, sab safe hai.')});
-  $('bell').addEventListener('click',function(){toast('Koi nayi notification nahi.')});
-
-  var views=document.querySelectorAll('[data-view]'),tabs=document.querySelectorAll('.tab');
-  function go(v){
-    if(!document.querySelector('[data-view="'+v+'"]'))v='home';
-    views.forEach(function(s){s.hidden=s.getAttribute('data-view')!==v});
-    tabs.forEach(function(t){if(t.getAttribute('data-go')===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
-    (document.querySelector('main')||window).scrollTo(0,0);
-  }
-  tabs.forEach(function(t){t.addEventListener('click',function(){var v=t.getAttribute('data-go');history.replaceState(null,'','#'+v);go(v)})});
-  go((location.hash||'#home').slice(1));
-
-  function setTheme(t,save){
-    var r=document.documentElement;
-    if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme');
-    document.querySelectorAll('button[data-theme]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-theme')===t?'true':'false')});
-    if(save){try{localStorage.setItem('lc-theme',t)}catch(e){}}
-  }
-  document.querySelectorAll('button[data-theme]').forEach(function(b){b.addEventListener('click',function(){setTheme(b.getAttribute('data-theme'),true)})});
-  try{var st=localStorage.getItem('lc-theme');if(st)setTheme(st,false)}catch(e){}
-
-  var sheet=$('sheet'),scrim=$('scrim'),fab=$('fab'),msgs=$('msgs'),speak=false;
-  function add(text,me){var m=document.createElement('div');m.className='msg'+(me?' me':'');m.textContent=text;msgs.appendChild(m);msgs.scrollTop=msgs.scrollHeight;return m}
-  var answers={
-    report:'Aaj ka report (preview):\nAccounts 0 · DMs 0 · Queue 0\nMode: Dry-run. Live sending 18 Dec 2026 ke baad, sirf Account Status clear hone par.',
-    work:'Aaj ka kaam:\n1. Web preview live hai ✅\n2. Meta app "LinkChat" banana\n3. Composer: link saved link jaisa hi, max 25 words, 1 emoji',
-    queue:'Queue khaali hai. Abhi koi account juda nahi, aur dry-run ON hai.',
-    safety:'Safety check: sab theek ✅\nGap 20 s (floor 15 s) · hourly 120 · daily 1500\nQuiet hours 01:00 se 06:00 IST. AI sirf dheema ya band kar sakta hai.',
-    none:'Abhi preview mode hai, asli data jaldi judega.'
-  };
-  function reply(key){
-    var text=answers[key]||answers.none;
-    var typing=add('…',false);
-    setTimeout(function(){typing.textContent=text;msgs.scrollTop=msgs.scrollHeight;
-      if(speak&&'speechSynthesis' in window){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';speechSynthesis.speak(u)}catch(e){}}
-    },450);
-  }
-  function ask(text){
-    var t=text.trim();if(!t)return;add(t,true);
-    var l=t.toLowerCase(),k='';
-    if(/report|रिपोर्ट/.test(l))k='report';
-    else if(/kaam|काम|work|today|aaj/.test(l))k='work';
-    else if(/queue|क्यू|line/.test(l))k='queue';
-    else if(/safe|safety|सेफ/.test(l))k='safety';
-    reply(k);
-  }
-  function openJ(){
-    sheet.removeAttribute('inert');sheet.classList.add('open');scrim.classList.add('show');
-    fab.setAttribute('aria-expanded','true');
-    if(!msgs.children.length)add('Main Jenny hoon, LinkChat ki assistant. Abhi preview mode hai, asli data jaldi judega.\nNeeche ke buttons dabao ya kuch poochho.',false);
-    setTimeout(function(){$('inp').focus({preventScroll:true})},320);
-  }
-  function closeJ(){
-    sheet.classList.remove('open');scrim.classList.remove('show');sheet.setAttribute('inert','');
-    fab.setAttribute('aria-expanded','false');fab.focus();
-    if('speechSynthesis' in window){try{speechSynthesis.cancel()}catch(e){}}
-  }
-  fab.addEventListener('click',openJ);
-  $('close').addEventListener('click',closeJ);
-  scrim.addEventListener('click',closeJ);
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sheet.classList.contains('open'))closeJ()});
-  $('quick').addEventListener('click',function(e){var b=e.target.closest('button[data-q]');if(!b)return;add(b.textContent.replace(/^\S+\s/,''),true);reply(b.getAttribute('data-q'))});
-  $('form').addEventListener('submit',function(e){e.preventDefault();var i=$('inp');ask(i.value);i.value=''});
-  $('spk').addEventListener('click',function(){speak=!speak;this.setAttribute('aria-pressed',speak?'true':'false');toast(speak?'Jenny ab bolkar jawab degi.':'Awaaz band.')});
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  $('mic').addEventListener('click',function(){
-    if(!SR){toast('Is browser mein mic support nahi hai.');return}
-    try{var r=new SR();r.lang='hi-IN';r.interimResults=false;
-      r.onresult=function(ev){ask(ev.results[0][0].transcript)};
-      r.onerror=function(){toast('Mic se sunai nahi diya.')};
-      r.start();toast('Boliye, sun rahi hoon…')}catch(e){toast('Mic shuru nahi hua.')}
-  });
-
-  tick();
-})();
-</script>
+<script src="/auth.js?v=n1"></script>
+<script src="/app.js?v=n1"></script>
 </body>
 </html>

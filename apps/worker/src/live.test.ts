@@ -44,6 +44,14 @@ describe('live sending', () => {
     expect(body).toContain('https://example.com/x');
     expect(writes.some((w) => w.table === 'dm_jobs' && w.data.status === 'sent')).toBe(true);
   });
+  it('sends nothing for a paused campaign', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const { db } = await setup('gate');
+    const paused: Db = { ...db, select: async <T,>(t: string, q: string) => { const r = await db.select<T>(t, q); return (t === 'campaigns' ? r.map((c) => ({ ...(c as object), status: 'paused' })) : r) as T[]; } };
+    await runLive(paused, env, NOW, []);
+    expect(f).not.toHaveBeenCalled();
+  });
   it('skips an account whose lease is held by another run', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
