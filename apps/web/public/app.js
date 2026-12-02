@@ -42,8 +42,8 @@ async function loadData(){
   var c=await sb.from('campaigns').select('*').eq('account_id',a.id);
   if(my!==S.mySeq)return;
   S.camps=(c.data||[]).filter(live);render();
-  sb.from('dm_jobs').select('campaign_id').eq('account_id',a.id).eq('status','sent').limit(5000).then(function(r){
-    if(my!==S.mySeq)return;var m={};(r.data||[]).forEach(function(x){if(x.campaign_id)m[x.campaign_id]=(m[x.campaign_id]||0)+1});S.stats=m;render()});
+  sb.from('dm_jobs').select('campaign_id,status,pub_status,comment_at').eq('account_id',a.id).limit(5000).then(function(r){
+    if(my!==S.mySeq)return;var m={},t0=new Date();t0.setHours(0,0,0,0);t0=t0.getTime();(r.data||[]).forEach(function(x){if(!x.campaign_id)return;var q=m[x.campaign_id]||(m[x.campaign_id]={today:0,dm:0,pub:0});if(x.comment_at&&Date.parse(x.comment_at)>=t0)q.today++;if(x.status==='sent'||x.status==='dry_run')q.dm++;if(x.pub_status==='sent')q.pub++});S.stats=m;render()});
   var m=a.ig_user_id?await fetchMedia(a.id):{ok:false,detail:'not connected'};
   if(my!==S.mySeq)return;
   if(m&&m.ok)S.media=m.items;else{S.media=[];S.mediaErr=(m&&(m.detail||m.error))||'error'}
@@ -54,7 +54,7 @@ async function loadData(){
 function stateOf(c){return c?(c.status==='active'?'run':'pause'):'none'}
 function badge(c){var s=stateOf(c);return s==='run'?'<span class="n-b run">Running</span>':s==='pause'?'<span class="n-b pause">Paused</span>':''}
 function campFor(mid){return S.camps.find(function(c){return (c.media_id||null)===mid})||null}
-function dms(c){var n=c&&S.stats[c.id];return n?'<small>'+n+' DM'+(n===1?'':'s')+' sent</small>':''}
+function dms(c){var q=c&&S.stats[c.id],a=acc();return q?'<small>'+q.today+' comments today · '+q.dm+' DMs'+(a&&a.mode!=='live'?' (practice)':'')+' · '+q.pub+' replies</small>':''}
 
 function homeHtml(){
   var a=acc(),h='';
