@@ -150,7 +150,8 @@ function collect(status){
   var link=String(v.link_url).trim();if(!https(link))throw new Error('The link must start with https://');
   var vs=lines(v.variants,5);if(!vs.length)throw new Error('Add at least one link message');
   return {media_id:S.ed.mid,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
-    require_follow:!!v.require_follow,nudge_text:String(v.nudge_text||'').trim()||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:status};
+    require_follow:!!v.require_follow,nudge_text:String(v.nudge_text||'').trim()||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:status,
+    name:((S.ed.media&&S.ed.media.caption?String(S.ed.media.caption).trim().slice(0,40):'')||(S.ed.mid?'Post '+String(S.ed.mid).slice(-6):'Every post and reel'))};
 }
 async function save(){
   var sb=window.LC_SB,a=acc(),E=S.ed,p;
