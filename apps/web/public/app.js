@@ -79,9 +79,13 @@ function homeHtml(){
 /* editor */
 function fld(label,ctl,hint,key){return '<label class="auF"><span>'+label+'</span>'+ctl+(hint?'<small>'+hint+'</small>':'')+'<em class="auW" data-w="'+key+'"></em></label>'}
 function sw(f,label,on){return '<label class="auSw"><input type="checkbox" data-f="'+f+'"'+(on?' checked':'')+'><i></i><span>'+label+'</span></label>'}
+function dkey(){return 'lc_draft:'+S.id+':'+((S.ed&&S.ed.mid)||'all')}
+function saveDraft(){try{localStorage.setItem(dkey(),JSON.stringify(read()))}catch(e){}}
+function clearDraft(){try{localStorage.removeItem(dkey())}catch(e){}}
+function loadDraft(){try{var d=JSON.parse(localStorage.getItem(dkey())||'null');if(!d)return;Array.prototype.forEach.call($('nEd').querySelectorAll('[data-f]'),function(e){var k=e.getAttribute('data-f');if(!(k in d))return;if(e.type==='checkbox')e.checked=!!d[k];else e.value=d[k]})}catch(e){}}
 function openEditor(mid){
   var c=campFor(mid||null),m=mid?(S.media||[]).find(function(x){return x.id===mid})||null:null;
-  S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();window.scrollTo(0,0);
+  S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
 }
 function editHtml(){
   var E=S.ed,c=E.camp||{keywords:[],link_url:'',flow:'gate',require_follow:false,variants:['Here you go! {link}','Hey {name}, here is your link {link}','All yours 😊 {link}'],reply_comment:false,reply_variants:[],status:'draft'};
@@ -158,7 +162,7 @@ async function save(){
   if(r.error){msg(nice(r.error),true);return}
   if(!r.data||!r.data.length){msg('Not saved (no permission).',true);return}
   var row=r.data[0];S.camps=S.camps.filter(function(c){return c.id!==row.id}).concat([row]);
-  toast(a.mode==='live'?'Automation is running':'Saved. Practice mode is on, so nothing is sent yet.');
+  clearDraft();toast(a.mode==='live'?'Automation is running':'Saved. Practice mode is on, so nothing is sent yet.');
   S.view='home';render();
 }
 async function toggle(){
@@ -166,13 +170,13 @@ async function toggle(){
   var r=await sb.from('campaigns').update({status:to}).eq('id',c.id).select('*');
   if(r.error||!r.data||!r.data.length){msg(r.error?nice(r.error):'Not changed.',true);return}
   S.camps=S.camps.map(function(x){return x.id===c.id?r.data[0]:x});
-  toast(to==='active'?'Resumed':'Paused. Nothing will be sent for this automation.');S.view='home';render();
+  clearDraft();toast(to==='active'?'Resumed':'Paused. Nothing will be sent for this automation.');S.view='home';render();
 }
 async function remove(){
   if(!confirm('Remove this automation? It stops immediately.'))return;
   var sb=window.LC_SB,c=S.ed.camp,r=await sb.from('campaigns').update({status:'archived'}).eq('id',c.id).select('id');
   if(r.error||!r.data||!r.data.length){msg(r.error?nice(r.error):'Not removed.',true);return}
-  S.camps=S.camps.filter(function(x){return x.id!==c.id});toast('Removed');S.view='home';render();
+  S.camps=S.camps.filter(function(x){return x.id!==c.id});clearDraft();toast('Removed');S.view='home';render();
 }
 
 /* settings */
@@ -251,7 +255,7 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
 });
-document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#nEd'))refresh()});
-document.addEventListener('change',function(e){if(e.target.closest&&e.target.closest('#nEd'))refresh()});
+document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#nEd')){refresh();saveDraft()}});
+document.addEventListener('change',function(e){if(e.target.closest&&e.target.closest('#nEd')){refresh();saveDraft()}});
 window.addEventListener('lc-authed',async function(e){if(e&&e.detail&&e.detail.role)document.body.dataset.role=e.detail.role;S.view='home';await loadAccounts();await loadData()});
 })();
