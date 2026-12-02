@@ -53,6 +53,8 @@ export interface ComposeInput {
   /** Optional AI re-word of a variant. Used only if it passes the validator. */
   aiCandidate?: string | null;
   rand?: () => number;
+  /** If set, variants go one after another (seq % count) instead of randomly. */
+  seq?: number;
 }
 
 export type ComposeResult =
@@ -73,7 +75,8 @@ export function compose(input: ComposeInput): ComposeResult {
     .filter((t) => validateMessage(t, link).length === 0);
   if (good.length > 0) {
     const rand = input.rand ?? Math.random;
-    const pick = good[Math.min(good.length - 1, Math.floor(rand() * good.length))];
+    const at = typeof input.seq === 'number' ? input.seq % good.length : Math.min(good.length - 1, Math.floor(rand() * good.length));
+    const pick = good[at];
     if (pick !== undefined) return { ok: true, text: pick, source: 'variant' };
   }
   const text = renderTemplate(template, link, name);

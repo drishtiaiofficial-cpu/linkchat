@@ -3,7 +3,7 @@ import type { Db } from './db.js';
 
 interface Acc { id: string; workspace_id: string; mode: string; status: string; gap_seconds?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string }
-interface Camp { id: string; link_url: string; variants: string[]; template: string }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; variant_seq?: number | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 interface QState { account_id: string; state: { nextAllowedAt?: number; runStart?: number | null }; updated_at: string }
 
@@ -35,7 +35,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     const jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=500&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at`);
     const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=in.(dry_run,sent)&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
     const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-    const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template`)).map((c) => [c.id, c]));
+    const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,variant_seq`)).map((c) => [c.id, c]));
 
     const cfg = { ...DEFAULT_SAFETY, gapSec: acc.gap_seconds && acc.gap_seconds > 0 ? acc.gap_seconds : DEFAULT_SAFETY.gapSec };
     const saved = states.get(id)?.state ?? {};
@@ -53,6 +53,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     log.push(`acc ${id.slice(0, 8)} jobs=${jobs.length} hist=${hist.length} camps=${camps.size}`);
     const msgs = new Map<string, string>();
     let last = 'none';
+    const seqNow = new Map<string, number>();
     const sent: { id: string; commentId: string; at: number }[] = [];
     let t = now;
     for (let i = 0; i < 100; i++) {
@@ -60,8 +61,9 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
         const row = byId.get(job.id);
         const camp = row?.campaign_id ? camps.get(row.campaign_id) : undefined;
         if (!row || !camp) return { ok: false, error: 'COMPOSE_FAILED' };
-        const r = compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username });
+        const r = compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username, seq: seqNow.get(camp.id) ?? camp.variant_seq ?? 0 });
         if (!r.ok) return { ok: false, error: 'COMPOSE_FAILED' };
+        if (r.source === 'variant') seqNow.set(camp.id, (seqNow.get(camp.id) ?? camp.variant_seq ?? 0) + 1);
         msgs.set(job.id, r.text);
         return { ok: true };
       });
@@ -72,6 +74,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     }
 
     log.push(`sent ${sent.length} last=${last}`);
+    for (const [cid, n] of seqNow) await db.update('campaigns', `id=eq.${cid}`, { variant_seq: n });
     for (const s of sent) {
       const ok = await db.update('dm_jobs', `id=eq.${s.id}`, { status: 'dry_run', sent_at: iso(s.at), message: msgs.get(s.id), attempts: 1 });
       if (!ok) log.push(`update failed ${s.id.slice(0, 8)}`);

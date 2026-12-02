@@ -8,7 +8,7 @@ import type { Env } from './index.js';
 
 interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -97,7 +97,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq`)).map((c) => [c.id, c]));
   // A paused or removed automation sends nothing; its waiting jobs stay queued until it is resumed or they expire.
   jobs = jobs.filter((j) => { const st = camps.get(String(j.campaign_id))?.status; return st !== 'paused' && st !== 'archived'; });
   if (jobs.length === 0) return;
@@ -134,7 +134,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
     const useGate = !isLink && camp?.flow === 'gate';
-    const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username }) : null;
+    const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
     const text = !camp ? null : nudge ? nudgeText(camp, acc.handle) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
@@ -155,6 +155,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
       touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
+      if (res.ok && !nudge && r && r.ok && r.source === 'variant' && camp) await db.update('campaigns', `id=eq.${camp.id}`, { variant_seq: (camp.variant_seq ?? 0) + 1 });
       if (!isLink) await db.update('comments', `comment_id=eq.${enc(row.comment_id)}`, { status: res.ok ? 'sent' : 'failed' });
       if (res.ok && useGate && row.from_id) {
         await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via });
@@ -185,9 +186,10 @@ const inQuiet = (now: number) => {
 };
 
 /** Public comment reply text: own variants only if clean (short, one emoji, no link, no @); the pick varies per comment. */
-export function pubText(variants: string[] | null | undefined, commentId: string): string {
+export function pubText(variants: string[] | null | undefined, commentId: string, seq?: number): string {
   const ok = (variants ?? []).map((v) => v.trim()).filter((v) => v && v.length <= 80 && countEmoji(v) <= 1 && !/https?:|www\.|@|\w\.(com|in|me|io|link|app|co)\b/i.test(v));
   const list = ok.length ? ok : PUB_DEFAULTS;
+  if (typeof seq === 'number') return list[seq % list.length]!;
   let h = 0;
   for (const c of commentId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return list[h % list.length]!;
@@ -201,12 +203,13 @@ export async function pubReply(db: Db, env: Env, acc: Acc, now: number, log: str
   const recent = await db.select<{ pub_at: string }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.sent&pub_at=gte.${iso(now - 3_600_000)}&order=pub_at.desc&limit=60&select=pub_at`);
   const gap = Math.max(60, acc.pub_gap_seconds ?? 0) * 1000;
   if (recent.length >= PUB_PER_HOUR || (recent[0] && now - Date.parse(recent[0].pub_at) < gap)) return;
-  const [camp] = job.campaign_id ? await db.select<{ reply_comment: boolean | null; reply_variants: string[] | null; status: string | null }>('campaigns', `id=eq.${job.campaign_id}&select=reply_comment,reply_variants,status&limit=1`) : [];
+  const [camp] = job.campaign_id ? await db.select<{ reply_comment: boolean | null; reply_variants: string[] | null; status: string | null; reply_seq: number | null }>('campaigns', `id=eq.${job.campaign_id}&select=reply_comment,reply_variants,status,reply_seq&limit=1`) : [];
   if (!camp?.reply_comment || camp.status === 'paused' || camp.status === 'archived') { await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: 'skipped' }); return; }
   const [tok] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${acc.id}&select=token_enc&limit=1`);
   if (!tok || !acc.ig_user_id) return;
-  const res = await sendPublicReply(job.comment_id, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)), pubText(camp.reply_variants, job.comment_id));
+  const res = await sendPublicReply(job.comment_id, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)), pubText(camp.reply_variants, job.comment_id, camp.reply_seq ?? 0));
   await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: res.ok ? 'sent' : 'failed', pub_at: iso(now) });
+  if (res.ok && job.campaign_id) await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_seq: (camp.reply_seq ?? 0) + 1 });
   log.push(res.ok ? `pub sent ${acc.id.slice(0, 8)}` : `pub failed ${acc.id.slice(0, 8)} ${res.detail}`);
   if (!res.ok && STOP.has(res.error)) {
     await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_comment: false });
