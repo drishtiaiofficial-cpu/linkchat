@@ -16,7 +16,7 @@ window.LC_igPrev=function(c){
       (c.pub?'<div class="ig-cm ig-rp">'+av(c.h)+'<div><b>'+esc(c.h)+'</b> '+esc(c.pub)+'<small>just now</small></div></div>':'');
     help='Someone comments your word on your post.'+(c.pub?' You also reply publicly.':'');
   }else if(k==='g'){
-    body=top(c.h)+bub(c.first)+btns(c.follow?['Visit Profile',c.btn]:[c.btn])+(c.follow?'<div class="ig-tap">If they tap without following</div>'+bub(c.nudge)+btns(['Visit Profile',"I'm following ✅"]):'');
+    body=top(c.h)+bub(c.first)+btns(c.follow?[c.pbtn||'Visit Profile',c.btn]:[c.btn])+(c.follow?'<div class="ig-tap">If they tap without following</div>'+bub(c.nudge)+btns([c.pbtn||'Visit Profile',c.fbtn||"I'm following ✅"]):'');
     help='They get this DM right away. The link is sent only after they tap the button.';
   }else{
     body=top(c.h)+(c.gate?'<div class="ig-tap">After they tap</div>':'')+bub(c.linkMsg,c.link);

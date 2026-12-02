@@ -8,7 +8,7 @@ import type { Env } from './index.js';
 
 interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null; follow_ok_button?: string | null; profile_button?: string | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -52,6 +52,13 @@ export function gateText(camp: Camp, username: string | null, handle?: string | 
   if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! 😊 Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
   return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! 😊 Tap below and I'll send the link right away.`;
 }
+/** A user-written button title: max 20 chars, no links or handles. Otherwise null (default is used). */
+export function okBtn(t?: string | null): string | null {
+  const s = (t ?? '').trim();
+  if (!s || s.length > 20 || /https?:|www\.|\.com|@/i.test(s)) return null;
+  return s;
+}
+
 export function nudgeText(camp: Camp, handle?: string | null): string {
   const h = safeName(handle);
   const custom = (camp.nudge_text ?? '').trim();
@@ -97,7 +104,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button`)).map((c) => [c.id, c]));
   // A paused or removed automation sends nothing; its waiting jobs stay queued until it is resumed or they expire.
   jobs = jobs.filter((j) => { const st = camps.get(String(j.campaign_id))?.status; return st !== 'paused' && st !== 'archived'; });
   if (jobs.length === 0) return;
@@ -147,8 +154,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       let res: SendOutcome;
       let via = 'text';
       if (useGate || nudge) {
-        const prof = handle ? { kind: 'url' as const, title: 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
-        const tap = { kind: 'postback' as const, title: nudge ? "I'm following ✅" : buttonTitle(camp), payload: 'LINK' };
+        const prof = handle ? { kind: 'url' as const, title: okBtn(camp.profile_button) ?? 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
+        const tap = { kind: 'postback' as const, title: nudge ? (okBtn(camp.follow_ok_button) ?? "I'm following ✅") : buttonTitle(camp), payload: 'LINK' };
         const out = await sendWithButtons(acc.ig_user_id, token, to, text, camp.require_follow && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
