@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i)},T='ov',busy=0;
+var $=function(i){return document.getElementById(i)},T='ov',busy=0,ACC=[];
 var TITLE={ov:'Overview',pe:'People',rq:'Requests',ac:'Activity'};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fd(x){try{return new Date(x).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
@@ -9,16 +9,22 @@ function say(t,bad){var m=$('ocMsg');if(!m)return;m.textContent=t||'';m.style.co
 function nice(e){var t=((e&&e.message)||'')+' '+((e&&e.code)||'');if(/42501|policy|permission/.test(t))return 'Not allowed by the database. Run the grants SQL first.';if(/23505/.test(t))return 'That email is already on the list.';return 'Error: '+((e&&e.message)||'unknown')}
 var TABS={
 ov:async function(my){
-  var q=await Promise.all([sb().from('accounts').select('id,handle,mode'),sb().from('campaigns').select('account_id,status'),sb().from('access_requests').select('email,status')]);
+  var q=await Promise.all([sb().from('accounts').select('id,handle,mode,gap_seconds,live_since'),sb().from('campaigns').select('account_id,status'),sb().from('access_requests').select('email,status'),sb().from('dm_jobs').select('account_id,status,comment_at,sent_at').order('comment_at',{ascending:false}).limit(3000)]);
   if(my!==busy)return;
   if(q[0].error){$('ocTab').innerHTML='<p>'+esc(nice(q[0].error))+'</p>';return}
-  var A=q[0].data||[],C=(q[1].data||[]).filter(function(c){return c.status==='active'}),P=(q[2].data||[]).filter(function(r){return r.status!=='blocked'&&r.status!=='approved'&&r.status!=='rejected'});
-  var live=A.filter(function(a){return a.mode==='live'}).length;
-  var h='<div class="oc-t"><div><b>'+A.length+'</b>accounts</div><div><b>'+live+'</b>live</div><div><b>'+C.length+'</b>automations running</div><div><b>'+P.length+'</b>pending requests</div></div>';
-  A.forEach(function(a){var n=C.filter(function(c){return c.account_id===a.id}).length;h+='<div class="card oc-row"><div><b>@'+esc(a.handle)+'</b> <span class="oc-b">'+(a.mode==='live'?'Live':'Practice')+'</span><small>'+n+' automation'+(n===1?'':'s')+' running</small></div></div>'});
+  var A=ACC=q[0].data||[],C=(q[1].data||[]).filter(function(c){return c.status==='active'}),P=(q[2].data||[]).filter(function(r){return r.status==='pending'}),J=q[3].data||[];
+  var t0=new Date();t0.setHours(0,0,0,0);t0=t0.getTime();var d1=Date.now()-86400000;
+  function st(id){var o={queued:0,today:0,failed:0};J.forEach(function(j){if(j.account_id!==id)return;if(j.status==='queued')o.queued++;if((j.status==='sent'||j.status==='dry_run')&&Date.parse(j.sent_at||j.comment_at)>=t0)o.today++;if(j.status==='failed'&&Date.parse(j.comment_at)>=d1)o.failed++});return o}
+  var live=A.filter(function(a){return a.mode==='live'}).length,tq=0,tf=0;
+  A.forEach(function(a){var o=st(a.id);tq+=o.queued;tf+=o.failed});
+  var h='<div class="oc-t"><div><b>'+A.length+'</b>accounts</div><div><b>'+live+'</b>live</div><div><b>'+C.length+'</b>automations running</div><div><b>'+P.length+'</b>pending requests</div><div><b>'+tq+'</b>queued</div><div><b>'+tf+'</b>failed in 24h</div></div>';
+  A.forEach(function(a){var n=C.filter(function(c){return c.account_id===a.id}).length,o=st(a.id),g=a.gap_seconds||20,isL=a.mode==='live';
+    var G=[20,30,45,60,120,300];if(G.indexOf(g)<0){G.push(g);G.sort(function(x,y){return x-y})}
+    var opts=G.map(function(x){return '<option value="'+x+'"'+(x===g?' selected':'')+'>'+(x<60?x+' sec':(x%60===0?(x/60)+' min':x+' sec'))+'</option>'}).join('');
+    h+='<div class="card oc-row" data-id="'+esc(a.id)+'"><div><b>@'+esc(a.handle)+'</b> <span class="oc-b">'+(isL?'Live':'Practice')+'</span><small>'+n+' running · '+o.queued+' queued · '+o.today+' sent today · '+o.failed+' failed (24h)</small></div><select data-gap aria-label="Gap between messages">'+opts+'</select><button type="button" data-mode="'+(isL?'dry_run':'live')+'">'+(isL?'Switch to Practice':'Switch to Live')+'</button></div>'});
   if(!A.length)h+='<div class="card n-empty"><p>No accounts connected yet.</p></div>';
   h+='<div class="card oc-row"><div><b>Panic</b><small>Switch every live account back to Practice. Nothing more is sent.</small></div><button type="button" class="admDanger" data-panic>Pause all live accounts</button></div>';
-  h+='<div class="card oc-row"><div><b>Older tools</b><small>Customize, speed limits and security alerts.</small></div><a class="abtn alt n-cta" href="/legacy.html">Open older tools</a></div>';
+  h+='<div class="card oc-row"><div><b>Older tools</b><small>Customize and security alerts.</small></div><a class="abtn alt n-cta" href="/legacy.html">Open older tools</a></div>';
   $('ocTab').innerHTML=h;
 },
 pe:async function(my){
@@ -66,6 +72,7 @@ document.addEventListener('click',async function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-oc')){T=b.getAttribute('data-oc');show();window.scrollTo(0,0);return}
   var row=b.closest('[data-e]'),em=row&&row.getAttribute('data-e');
+  if(b.hasAttribute('data-mode')){var cd=b.closest('[data-id]'),ac=ACC.filter(function(x){return cd&&x.id===cd.getAttribute('data-id')})[0],to=b.getAttribute('data-mode');if(!ac)return;if(to==='live'&&!confirm('Switch @'+ac.handle+' to Live? Messages will really be sent, starting with warm-up limits.'))return;run(sb().from('accounts').update(to==='live'?{mode:'live',live_since:ac.live_since||new Date().toISOString()}:{mode:'dry_run'}).eq('id',ac.id),to==='live'?'Now Live.':'Now Practice.');return}
   if(b.hasAttribute('data-panic')){if(confirm('Switch every live account back to Practice?'))run(sb().from('accounts').update({mode:'dry_run'}).eq('mode','live'),'All accounts are in Practice mode.')}
   else if(b.hasAttribute('data-kill')){if(confirm('Turn off access for everyone except the owner?'))run(sb().from('admins').update({status:'disabled'}).neq('role','owner'),'Access turned off.')}
   else if(b.hasAttribute('data-add')){var v=$('ocEm').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(v)){say('Enter a valid email.',true);return}run(sb().from('admins').insert({email:v,role:$('ocRole').value,status:'active'}),'Added.')}
@@ -75,6 +82,7 @@ document.addEventListener('click',async function(e){
 });
 document.addEventListener('change',function(e){
   var s=e.target;
+  if(s.hasAttribute&&s.hasAttribute('data-gap')){var gc=s.closest('[data-id]');if(gc)run(sb().rpc('set_gap',{p_account:gc.getAttribute('data-id'),p_seconds:+s.value}),'Gap updated.');return}
   if(s.getAttribute&&s.getAttribute('data-act')==='role'){var row=s.closest('[data-e]');run(sb().from('admins').update({role:s.value}).eq('email',row.getAttribute('data-e')),'Role updated.')}
   else if(s.id==='ocReqOn'){var on=s.checked;sb().from('app_settings').upsert({key:'access',value:{requests:on},updated_at:new Date().toISOString()}).then(function(r){if(r.error){say(nice(r.error),true);s.checked=!on}else say(on?'Requests are ON.':'Requests are OFF.')})}
 });
