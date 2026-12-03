@@ -1,6 +1,7 @@
 import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
 import { sendWithButtons } from './buttons.js';
+import { sendLink } from './track.js';
 import { isFollowing, sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
 import { raiseAlert } from './alerts.js';
@@ -8,7 +9,7 @@ import type { Env } from './index.js';
 
 interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null; follow_ok_button?: string | null; profile_button?: string | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null; follow_ok_button?: string | null; profile_button?: string | null; track_clicks?: boolean | null; short_code?: string | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -104,7 +105,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
   const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
   const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button`)).map((c) => [c.id, c]));
+  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button,track_clicks,short_code`)).map((c) => [c.id, c]));
   // A paused or removed automation sends nothing; its waiting jobs stay queued until it is resumed or they expire.
   jobs = jobs.filter((j) => { const st = camps.get(String(j.campaign_id))?.status; return st !== 'paused' && st !== 'archived'; });
   if (jobs.length === 0) return;
@@ -141,7 +142,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
     const useGate = !isLink && camp?.flow === 'gate';
-    const r = camp && !useGate ? compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
+    const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
     const text = !camp ? null : nudge ? nudgeText(camp, acc.handle) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;

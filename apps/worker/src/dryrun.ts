@@ -1,9 +1,10 @@
 import { AccountQueue, DEFAULT_SAFETY, MAX_DM_PER_PERSON_PER_DAY, compose, emptyState, personKey } from '../../../packages/core/src/index.js';
 import type { Db } from './db.js';
+import { sendLink } from './track.js';
 
 interface Acc { id: string; workspace_id: string; mode: string; status: string; gap_seconds?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; variant_seq?: number | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; variant_seq?: number | null; track_clicks?: boolean | null; short_code?: string | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 interface QState { account_id: string; state: { nextAllowedAt?: number; runStart?: number | null }; updated_at: string }
 
@@ -35,7 +36,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
     const jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=500&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at`);
     const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=in.(dry_run,sent)&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
     const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-    const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,variant_seq`)).map((c) => [c.id, c]));
+    const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,variant_seq,track_clicks,short_code`)).map((c) => [c.id, c]));
 
     const cfg = { ...DEFAULT_SAFETY, gapSec: acc.gap_seconds && acc.gap_seconds > 0 ? acc.gap_seconds : DEFAULT_SAFETY.gapSec };
     const saved = states.get(id)?.state ?? {};
@@ -61,7 +62,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
         const row = byId.get(job.id);
         const camp = row?.campaign_id ? camps.get(row.campaign_id) : undefined;
         if (!row || !camp) return { ok: false, error: 'COMPOSE_FAILED' };
-        const r = compose({ template: camp.template, link: camp.link_url, variants: camp.variants, username: row.username, seq: seqNow.get(camp.id) ?? camp.variant_seq ?? 0 });
+        const r = compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: seqNow.get(camp.id) ?? camp.variant_seq ?? 0 });
         if (!r.ok) return { ok: false, error: 'COMPOSE_FAILED' };
         if (r.source === 'variant') seqNow.set(camp.id, (seqNow.get(camp.id) ?? camp.variant_seq ?? 0) + 1);
         msgs.set(job.id, r.text);
