@@ -131,7 +131,7 @@ async function chat(p: Prov, key: string, model: string, text: string): Promise<
   }
 }
 
-interface SlotRow { slot: number; provider: string; base_url: string | null; model: string | null; model_auto: string | null; key_enc: string }
+interface SlotRow { slot: number; provider: string; base_url: string | null; model: string | null; model_auto: string | null; key_enc: string; enabled: boolean | null; last4: string | null }
 const provOf = (s: { provider: string; base_url: string | null }): Prov | null => {
   if (s.provider === 'custom') { const b = s.base_url ? safeBase(s.base_url) : null; return b ? { base: b, kind: 'openai' } : null; }
   return PROVIDERS[s.provider] ?? null;
@@ -158,10 +158,29 @@ export async function aiRoute(request: Request, env: Env, db: Db): Promise<Respo
   if (!allowed && adm.role === 'admin') allowed = (await db.select<{ account_id: string }>('account_access', `account_id=eq.${acc.id}&email=eq.${enc(email)}&select=account_id&limit=1`)).length > 0;
   if (!allowed) return json({ ok: false, detail: 'not allowed' }, 403, o);
   const ws = acc.workspace_id;
-  const slots = (await db.select<SlotRow>('ai_slots', `workspace_id=eq.${ws}&key_enc=neq.&select=slot,provider,base_url,model,model_auto,key_enc&order=slot.asc`));
+  const slots = (await db.select<SlotRow>('ai_slots', `workspace_id=eq.${ws}&key_enc=neq.&select=slot,provider,base_url,model,model_auto,key_enc,enabled,last4&order=slot.asc`));
   const action = str('action');
 
-  if (action === 'status') return json({ ok: true, slots: slots.map((s) => ({ slot: s.slot, provider: s.provider, model: s.model || s.model_auto || '' })) }, 200, o);
+  if (action === 'status') return json({ ok: true, slots: slots.map((s) => ({ slot: s.slot, provider: s.provider, model: s.model || s.model_auto || '', enabled: s.enabled !== false, last4: s.last4 ?? '' })) }, 200, o);
+
+  if (action === 'toggle' || action === 'test' || action === 'models' || action === 'setmodel') {
+    if (!ownsWs) return json({ ok: false, detail: 'Only the owner can change AI keys.' }, 403, o);
+    const slot = Number(body.slot);
+    const s = slots.find((x) => x.slot === slot);
+    if (!s) return json({ ok: false, detail: 'That slot is empty.' }, 400, o);
+    const where = `workspace_id=eq.${ws}&slot=eq.${slot}`;
+    if (action === 'toggle') { await db.update('ai_slots', where, { enabled: body.enabled === true }); return json({ ok: true }, 200, o); }
+    if (action === 'setmodel') {
+      const m = /^[\w.:/-]{1,80}$/.test(str('model')) ? str('model') : '';
+      await db.update('ai_slots', where, { model: m || null });
+      return json({ ok: true, model: m || s.model_auto || '' }, 200, o);
+    }
+    const p = provOf(s);
+    if (!p) return json({ ok: false, detail: 'The saved address is not valid.' }, 200, o);
+    const ids = await listModels(p, await decryptToken(s.key_enc, clean(env.TOKEN_KEY)));
+    if (action === 'models') return json({ ok: true, models: (ids ?? []).map((i) => i.replace(/^models\//, '')).slice(0, 300) }, 200, o);
+    return json(ids === null ? { ok: false, detail: 'This key is not working right now.' } : { ok: true, detail: 'Working.' }, 200, o);
+  }
 
   if (action === 'save' || action === 'clear') {
     if (!ownsWs) return json({ ok: false, detail: 'Only the owner can change AI keys.' }, 403, o);
@@ -187,15 +206,15 @@ export async function aiRoute(request: Request, env: Env, db: Db): Promise<Respo
       auto = chooseModel(ids ?? []);
       if (!auto) return json({ ok: false, detail: 'No suitable chat model was found. Type a model name.' }, 400, o);
     }
-    const saved = await db.insert('ai_slots', { workspace_id: ws, slot, provider, base_url: baseUrl || null, model: model || null, model_auto: auto, key_enc: await encryptToken(key, clean(env.TOKEN_KEY)), updated_at: new Date().toISOString() }, { onConflict: 'workspace_id,slot' });
+    const saved = await db.insert('ai_slots', { workspace_id: ws, slot, provider, base_url: baseUrl || null, model: model || null, model_auto: auto, key_enc: await encryptToken(key, clean(env.TOKEN_KEY)), enabled: true, last4: key.slice(-4), updated_at: new Date().toISOString() }, { onConflict: 'workspace_id,slot' });
     return json(saved ? { ok: true, model: model || auto } : { ok: false, detail: 'Could not save the key.' }, 200, o);
   }
 
   if (action === 'variants') {
-    if (!slots.length) return json({ ok: false, detail: 'Add an AI key in Settings first, or use the ready-made messages.' }, 200, o);
+    if (slots.every((x) => x.enabled === false)) return json({ ok: false, detail: 'Add an AI key in Settings first, or use the ready-made messages.' }, 200, o);
     const hint = str('hint').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').slice(0, 300);
     const text = prompt(hint || 'A general Instagram post.', str('lang') === 'hinglish' ? 'hinglish' : 'en');
-    for (const s of slots) {
+    for (const s of slots.filter((x) => x.enabled !== false)) {
       const p = provOf(s);
       if (!p) continue;
       const key = await decryptToken(s.key_enc, clean(env.TOKEN_KEY));

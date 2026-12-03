@@ -34,9 +34,6 @@ async function aiCall(b){
   if(!tok)return {ok:false,detail:'Please sign in again.'};
   try{var r=await fetch(BOT+'/ai',{method:'POST',headers:{authorization:'Bearer '+tok,'content-type':'application/json'},body:JSON.stringify(b)});return await r.json()}catch(e){return {ok:false,detail:'Network error'}}
 }
-function aiStatus(){
-  aiCall({action:'status',account_id:S.id}).then(function(r){var el=document.querySelector('[data-aislots]');if(!el||!r||!r.ok)return;el.innerHTML=r.slots.length?r.slots.map(function(s){return '<div class="n-row"><div><b>Slot '+s.slot+'</b><small>'+esc(s.provider)+' · '+esc(s.model||'auto model')+'</small></div></div>'}).join(''):'<p class="n-sub">No keys yet. Ready-made messages are used.</p>'});
-}
 async function fetchMedia(id){
   var s=await window.LC_SB.auth.getSession(),tok=s&&s.data&&s.data.session&&s.data.session.access_token;
   if(!tok)return {ok:false,detail:'Please sign in again.'};
@@ -203,7 +200,7 @@ function setHtml(){
     fld('Messages per person per post per day','<input data-a="person_daily_max" inputmode="numeric" value="'+esc(a.person_daily_max==null?'':a.person_daily_max)+'" placeholder="3">','1 to 3.','person_daily_max')+
     '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></div>';
   }
-  if(role()==='owner')h+='<div class="card n-s"><h3>AI keys (optional)</h3><p class="n-sub">Add up to 5 keys from any provider. If one fails, the next is used. Keys are stored encrypted and never shown again. Without keys, ready-made messages are used.</p><div data-aislots></div><select id="aiSlot" aria-label="Slot"><option value="1">Slot 1 (main)</option><option value="2">Slot 2 (main)</option><option value="3">Slot 3 (main)</option><option value="4">Slot 4 (backup)</option><option value="5">Slot 5 (backup)</option></select><input id="aiKey" type="password" autocomplete="off" autocapitalize="none" placeholder="Paste API key"><select id="aiProv" aria-label="Provider"><option value="">Provider: detect automatically</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="xai">xAI Grok</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="custom">Custom (OpenAI-style https address)</option></select><input id="aiModel" autocapitalize="none" placeholder="Model name (optional)"><input id="aiUrl" autocapitalize="none" placeholder="Custom address (only for Custom)"><div class="n-act"><button type="button" class="abtn" data-aisave>Save to slot</button><button type="button" class="abtn alt" data-aiclr>Clear slot</button></div><p class="auMsg" data-aimsg2 role="status"></p></div>';
+  if(role()==='owner')h+='<div class="card n-s"><h3>AI keys</h3><p class="n-sub">Optional. Add your own keys so AI can write your messages.</p><button type="button" class="abtn alt n-cta" data-go="ai">Manage AI keys</button></div>';
   if(role()==='owner')h+='<div class="card n-s"><h3>Owner Console</h3><p class="n-sub">Team, access requests, alerts and activity log.</p><a class="abtn alt n-cta" href="/owner.html">Open Owner Console</a></div>';
   return h;
 }
@@ -236,11 +233,12 @@ async function toggleMode(){
 /* shell */
 function render(){
   var v=S.view,a=acc();
-  $('vSet').hidden=v!=='settings';$('view').hidden=(v==='settings'||v==='leads');if($('vLeads'))$('vLeads').hidden=v!=='leads';
+  $('vSet').hidden=v!=='settings';$('view').hidden=(v==='settings'||v==='leads'||v==='ai');if($('vLeads'))$('vLeads').hidden=v!=='leads';if($('vAi'))$('vAi').hidden=v!=='ai';
   Array.prototype.forEach.call(document.querySelectorAll('.n-dock button'),function(b){b.setAttribute('aria-current',String(b.getAttribute('data-go')===(v==='settings'?'settings':v==='leads'?'leads':'home')))});
   $('nAcc').textContent=a?'@'+a.handle:'Connect';
   if(v==='leads'){if(window.LC_leads)window.LC_leads(S,$('vLeads'),a);return}
-  if(v==='settings'){$('vSetDyn').innerHTML=setHtml();if(role()==='owner')aiStatus();return}
+  if(v==='ai'){if(window.LC_ai)window.LC_ai(S,$('vAi'),aiCall,a);return}
+  if(v==='settings'){$('vSetDyn').innerHTML=setHtml();return}
   if(v==='edit'&&S.ed){$('view').innerHTML=editHtml();refresh();return}
   $('view').innerHTML=homeHtml();
 }
@@ -254,7 +252,7 @@ function accDialog(){
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-go')){var g=b.getAttribute('data-go');S.view=g==='settings'?'settings':g==='leads'?'leads':'home';render();window.scrollTo(0,0)}
+  if(b.hasAttribute('data-go')){var g=b.getAttribute('data-go');S.view=g==='settings'?'settings':g==='leads'?'leads':g==='ai'?'ai':'home';render();window.scrollTo(0,0)}
   else if(b.hasAttribute('data-open'))openEditor(b.getAttribute('data-open')||null);
   else if(b.hasAttribute('data-back')){S.view='home';render()}
   else if(b.hasAttribute('data-save'))save();
@@ -264,7 +262,6 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-mode'))toggleMode();
   else if(b.hasAttribute('data-pickacc'))chooseAcc(b.getAttribute('data-pickacc'));
   else if(b.hasAttribute('data-ai')){var ed2=$('nEd'),am=ed2.querySelector('[data-aimsg]'),m2=S.ed.media,lg=ed2.querySelector('[data-ailang]');am.textContent='Writing...';b.disabled=true;aiCall({action:'variants',account_id:S.id,hint:(m2&&m2.caption)||'',lang:lg?lg.value:'en'}).then(function(r){b.disabled=false;if(!r||!r.ok){am.textContent=(r&&r.detail)||'AI is not available.';return}var tv2=ed2.querySelector('[data-f="variants"]'),tr2=ed2.querySelector('[data-f="reply_variants"]');if(tv2)tv2.value=r.dm.join('\n');if(tr2&&r.reply.length)tr2.value=r.reply.join('\n');am.textContent='Done. Read them, edit if you like, then Start.';refresh();saveDraft()})}
-  else if(b.hasAttribute('data-aisave')||b.hasAttribute('data-aiclr')){var clr=b.hasAttribute('data-aiclr'),mm=document.querySelector('[data-aimsg2]'),ak=$('aiKey');mm.textContent='Checking...';aiCall({action:clr?'clear':'save',account_id:S.id,slot:+$('aiSlot').value,key:clr?'':ak.value,provider:$('aiProv').value,model:$('aiModel').value,base_url:$('aiUrl').value}).then(function(r){if(r&&r.ok){mm.textContent=clr?'Slot cleared.':'Saved. Model: '+(r.model||'auto');ak.value='';aiStatus()}else mm.textContent=(r&&r.detail)||'Could not save.'})}
   else if(b.hasAttribute('data-fill')){var ed=$('nEd'),fl=window.LC_fill(),tv=ed.querySelector('[data-f="variants"]'),tr=ed.querySelector('[data-f="reply_variants"]');if(tv&&(!tv.value.trim()||confirm('Replace your link messages with ready-made ones?')))tv.value=fl.variants;if(tr&&!tr.closest('[hidden]')&&(!tr.value.trim()||confirm('Replace your public replies too?')))tr.value=fl.reply_variants;refresh();saveDraft()}
   else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
