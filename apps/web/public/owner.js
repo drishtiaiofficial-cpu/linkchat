@@ -1,7 +1,7 @@
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i)},T='ov',busy=0,ACC=[];
-var TITLE={ov:'Overview',pe:'People',rq:'Requests',ac:'Activity'};
+var $=function(i){return document.getElementById(i)},T='ov',busy=0,ACC=[],WSX={};
+var TITLE={ov:'Overview',pe:'People',rq:'Requests',ac:'Activity',mo:'Money'};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fd(x){try{return new Date(x).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function sb(){return window.LC_SB}
@@ -52,6 +52,23 @@ rq:async function(my){
   if(!B.length)h+='<p class="n-sub">Nobody is blocked.</p>';
   $('ocTab').innerHTML=h;
 },
+mo:async function(my){
+  var q=await Promise.all([sb().from('plans').select('key,name,price_inr_month,max_accounts,daily_cap_per_account,active,sort').order('sort',{ascending:true}),sb().from('payments').select('id,workspace_id,plan,amount_inr,utr,status,created_at').order('created_at',{ascending:false}).limit(60),sb().from('workspaces').select('id,name,owner_email,plan,plan_expires_at').order('created_at',{ascending:true}),sb().from('app_settings').select('value').eq('key','upi').maybeSingle()]);
+  if(my!==busy)return;
+  for(var i=0;i<3;i++)if(q[i].error){$('ocTab').innerHTML='<p>'+esc(nice(q[i].error))+'</p>';return}
+  var PL=q[0].data||[],PY=q[1].data||[],WS=q[2].data||[],U=(q[3].data&&q[3].data.value)||{},wname={};
+  WSX={};WS.forEach(function(w){WSX[w.id]=w;wname[w.id]=w.owner_email||w.name||''});
+  var h='<div class="card oc-add"><b>UPI for payments</b><small>People pay to this ID. The QR code is made from it automatically.</small><input id="ocUpi" autocapitalize="none" placeholder="name@bank" value="'+esc(U.id||'')+'"><input id="ocUpiN" placeholder="Name shown to the payer" value="'+esc(U.name||'')+'"><button type="button" data-upi-save>Save UPI</button></div><h3 class="oc-h">Payments waiting</h3>';
+  var pend=PY.filter(function(p){return p.status==='pending'});
+  pend.forEach(function(p){h+='<div class="card oc-row" data-pid="'+esc(p.id)+'"><div><b>'+esc(wname[p.workspace_id]||'Unknown')+'</b><small>'+esc(p.plan)+' · ₹'+esc(p.amount_inr)+' · UTR '+esc(p.utr)+' · '+esc(fd(p.created_at))+'</small></div><button type="button" data-pay="approve">Approve</button><button type="button" class="admDanger" data-pay="reject">Reject</button></div>'});
+  if(!pend.length)h+='<p class="n-sub">No payments waiting.</p>';
+  h+='<h3 class="oc-h">Plans</h3>';
+  PL.forEach(function(p){h+='<div class="card oc-add" data-key="'+esc(p.key)+'"><b>'+esc(p.key)+'</b><label class="oc-l">Name</label><input data-pn value="'+esc(p.name)+'"><label class="oc-l">Price per month (₹)</label><input data-pp inputmode="numeric" value="'+esc(p.price_inr_month)+'"><label class="oc-l">Instagram accounts allowed</label><input data-pa inputmode="numeric" value="'+esc(p.max_accounts)+'"><label class="oc-l">Daily DM limit per account</label><input data-pd inputmode="numeric" value="'+esc(p.daily_cap_per_account)+'"><label class="oc-sw"><input type="checkbox" data-pv'+(p.active?' checked':'')+'> <span>Plan is available</span></label><button type="button" data-plan-save>Save plan</button></div>'});
+  h+='<h3 class="oc-h">Customers</h3>';
+  var opts=PL.map(function(p){return '<option value="'+esc(p.key)+'">'+esc(p.name)+'</option>'}).join('');
+  WS.forEach(function(w){h+='<div class="card oc-row" data-wid="'+esc(w.id)+'"><div><b>'+esc(w.owner_email||w.name||'')+'</b><small>Plan: '+esc(w.plan||'free')+(w.plan_expires_at?' · until '+esc(fd(w.plan_expires_at)):'')+'</small></div><select data-wp aria-label="Plan">'+opts.replace('value="'+esc(w.plan||'')+'"','value="'+esc(w.plan||'')+'" selected')+'</select><button type="button" data-grant>Give 30 days</button></div>'});
+  $('ocTab').innerHTML=h;
+},
 ac:async function(my){
   var r=await sb().from('audit_log').select('at,actor,action,target,detail').order('at',{ascending:false}).limit(60);
   if(my!==busy)return;
@@ -72,6 +89,13 @@ document.addEventListener('click',async function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-oc')){T=b.getAttribute('data-oc');show();window.scrollTo(0,0);return}
   var row=b.closest('[data-e]'),em=row&&row.getAttribute('data-e');
+  var pr=b.closest('[data-pid]');
+  if(pr&&b.hasAttribute('data-pay')){var ap=b.getAttribute('data-pay')==='approve';if(!confirm(ap?'Approve this payment? Check your bank first.':'Reject this payment?'))return;run(sb().rpc(ap?'approve_payment':'reject_payment',{p_id:pr.getAttribute('data-pid')}),ap?'Approved. The plan is active for 30 days.':'Rejected.');return}
+  if(b.hasAttribute('data-upi-save')){var uid=$('ocUpi').value.trim(),unm=$('ocUpiN').value.trim();if(!/^[\w.\-]{2,}@[\w.\-]{2,}$/.test(uid)){say('Enter a valid UPI ID like name@bank.',true);return}run(sb().from('app_settings').upsert({key:'upi',value:{id:uid,name:unm},updated_at:new Date().toISOString()}),'UPI saved.');return}
+  var pk=b.closest('[data-key]');
+  if(pk&&b.hasAttribute('data-plan-save')){var g=function(s){return pk.querySelector(s)};run(sb().from('plans').update({name:g('[data-pn]').value.trim(),price_inr_month:Math.max(0,parseInt(g('[data-pp]').value,10)||0),max_accounts:Math.max(1,parseInt(g('[data-pa]').value,10)||1),daily_cap_per_account:Math.max(1,parseInt(g('[data-pd]').value,10)||1),active:g('[data-pv]').checked}).eq('key',pk.getAttribute('data-key')),'Plan saved.');return}
+  var wk=b.closest('[data-wid]');
+  if(wk&&b.hasAttribute('data-grant')){var w=WSX[wk.getAttribute('data-wid')]||{},base=Math.max(Date.now(),Date.parse(w.plan_expires_at)||0);run(sb().from('workspaces').update({plan:wk.querySelector('[data-wp]').value,plan_expires_at:new Date(base+30*864e5).toISOString()}).eq('id',wk.getAttribute('data-wid')),'Plan given for 30 days.');return}
   if(b.hasAttribute('data-mode')){var cd=b.closest('[data-id]'),ac=ACC.filter(function(x){return cd&&x.id===cd.getAttribute('data-id')})[0],to=b.getAttribute('data-mode');if(!ac)return;if(to==='live'&&!confirm('Switch @'+ac.handle+' to Live? Messages will really be sent, starting with warm-up limits.'))return;run(sb().from('accounts').update(to==='live'?{mode:'live',live_since:ac.live_since||new Date().toISOString()}:{mode:'dry_run'}).eq('id',ac.id),to==='live'?'Now Live.':'Now Practice.');return}
   if(b.hasAttribute('data-panic')){if(confirm('Switch every live account back to Practice?'))run(sb().from('accounts').update({mode:'dry_run'}).eq('mode','live'),'All accounts are in Practice mode.')}
   else if(b.hasAttribute('data-kill')){if(confirm('Turn off access for everyone except the owner?'))run(sb().from('admins').update({status:'disabled'}).neq('role','owner'),'Access turned off.')}
