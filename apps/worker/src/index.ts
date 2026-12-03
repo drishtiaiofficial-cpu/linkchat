@@ -4,6 +4,7 @@ import { makeDb } from './db.js';
 import { ingest } from './ingest.js';
 import { runDryRun } from './dryrun.js';
 import { connectStart, oauthCallback, refreshDue } from './oauth.js';
+import { aiRoute } from './ai.js';
 import { mediaList } from './media.js';
 import { tokenCheck } from './tokencheck.js';
 import { runLive } from './live.js';
@@ -31,6 +32,7 @@ export async function handle(request: Request, env: Env, ctx?: Ctx): Promise<Res
     const d = makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY));
     return url.pathname === '/oauth/callback' ? oauthCallback(request, env, d) : connectStart(request, env, d);
   }
+  if (url.pathname === '/ai') return aiRoute(request, env, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)));
   if (url.pathname === '/media') return mediaList(request, env, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)));
   if (request.method === 'GET') {
     if (url.searchParams.get('hub.mode') === 'subscribe') {
