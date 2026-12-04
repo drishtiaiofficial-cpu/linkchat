@@ -53,6 +53,11 @@ export function gateText(camp: Camp, username: string | null, handle?: string | 
   if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! 😊 Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
   return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! 😊 Tap below and I'll send the link right away.`;
 }
+/** Errors that are about one comment only (Meta refuses a private reply to it, it already has one, or it was deleted). They say nothing about the account, so they must not stop Live sending. */
+export function commentOnlyError(e: string | null | undefined): boolean {
+  return !!e && /\/(2534025|10900|2018292)\b/.test(e);
+}
+
 /** A user-written button title: max 20 chars, no links or handles. Otherwise null (default is used). */
 export function okBtn(t?: string | null): string | null {
   const s = (t ?? '').trim();
@@ -99,7 +104,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   let jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=200&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at,stage,recipient_id`);
   if (jobs.length === 0) return;
   const recent = await db.select<{ status: string; error: string | null }>('dm_jobs', `account_id=eq.${id}&status=in.(sent,failed)&order=sent_at.desc.nullslast&limit=20&select=status,error`);
-  if (recent.filter((r) => r.status === 'failed' && r.error !== 'compose_failed' && r.error !== 'sending').length >= 3) { await stop('3 failures in last 20'); return; }
+  if (recent.filter((r) => r.status === 'failed' && r.error !== 'compose_failed' && r.error !== 'sending' && !commentOnlyError(r.error)).length >= 3) { await stop('3 failures in last 20'); return; }
   const [tokRow] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${id}&select=token_enc&limit=1`);
   if (!tokRow) { log.push(`live ${tag} no token`); return; }
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
