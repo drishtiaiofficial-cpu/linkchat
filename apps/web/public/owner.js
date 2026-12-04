@@ -9,7 +9,7 @@ function say(t,bad){var m=$('ocMsg');if(!m)return;m.textContent=t||'';m.style.co
 function nice(e){var t=((e&&e.message)||'')+' '+((e&&e.code)||'');if(/42501|policy|permission/.test(t))return 'Not allowed by the database. Run the grants SQL first.';if(/23505/.test(t))return 'That email is already on the list.';return 'Error: '+((e&&e.message)||'unknown')}
 var TABS={
 ov:async function(my){
-  var q=await Promise.all([sb().from('accounts').select('id,handle,mode,gap_seconds,live_since'),sb().from('campaigns').select('account_id,status'),sb().from('access_requests').select('email,status'),sb().from('dm_jobs').select('account_id,status,comment_at,sent_at').order('comment_at',{ascending:false}).limit(3000)]);
+  var q=await Promise.all([sb().from('accounts').select('id,handle,mode,gap_seconds,live_since'),sb().from('campaigns').select('account_id,status'),sb().from('access_requests').select('email,status'),sb().from('dm_jobs').select('account_id,status,comment_at,sent_at').order('comment_at',{ascending:false}).limit(3000),sb().from('app_settings').select('value').eq('key','contact').maybeSingle()]);
   if(my!==busy)return;
   if(q[0].error){$('ocTab').innerHTML='<p>'+esc(nice(q[0].error))+'</p>';return}
   var A=ACC=q[0].data||[],C=(q[1].data||[]).filter(function(c){return c.status==='active'}),P=(q[2].data||[]).filter(function(r){return r.status==='pending'}),J=q[3].data||[];
@@ -24,6 +24,8 @@ ov:async function(my){
     h+='<div class="card oc-row" data-id="'+esc(a.id)+'"><div><b>@'+esc(a.handle)+'</b> <span class="oc-b">'+(isL?'Live':'Practice')+'</span><small>'+n+' running · '+o.queued+' queued · '+o.today+' sent today · '+o.failed+' failed (24h)</small></div><select data-gap aria-label="Gap between messages">'+opts+'</select><button type="button" data-mode="'+(isL?'dry_run':'live')+'">'+(isL?'Switch to Practice':'Switch to Live')+'</button></div>'});
   if(!A.length)h+='<div class="card n-empty"><p>No accounts connected yet.</p></div>';
   h+='<div class="card oc-row"><div><b>Panic</b><small>Switch every live account back to Practice. Nothing more is sent.</small></div><button type="button" class="admDanger" data-panic>Pause all live accounts</button></div>';
+  var CT=(q[4].data&&q[4].data.value)||{},BU='https://linkchat-bot.drishtiai-official.workers.dev';
+  h+='<div class="card oc-add"><b>Public contact</b><small>Shown on the Privacy, Terms and Data deletion pages that Meta checks. You can change it any time.</small><input id="ocCe" type="email" inputmode="email" autocapitalize="none" placeholder="Contact email" value="'+esc(CT.email||'')+'"><input id="ocCp" inputmode="tel" placeholder="Customer care number (optional)" value="'+esc(CT.phone||'')+'"><label class="oc-sw"><input type="checkbox" id="ocCs"'+(CT.show_phone?' checked':'')+'> <span>Show the number publicly</span></label><button type="button" data-contact-save>Save contact</button><small>Pages for Meta: '+BU+'/privacy , '+BU+'/terms , '+BU+'/data-deletion</small></div>';
   h+='<div class="card oc-row"><div><b>Older tools</b><small>Customize and security alerts.</small></div><a class="abtn alt n-cta" href="/legacy.html">Open older tools</a></div>';
   $('ocTab').innerHTML=h;
 },
@@ -91,6 +93,7 @@ document.addEventListener('click',async function(e){
   var row=b.closest('[data-e]'),em=row&&row.getAttribute('data-e');
   var pr=b.closest('[data-pid]');
   if(pr&&b.hasAttribute('data-pay')){var ap=b.getAttribute('data-pay')==='approve';if(!confirm(ap?'Approve this payment? Check your bank first.':'Reject this payment?'))return;run(sb().rpc(ap?'approve_payment':'reject_payment',{p_id:pr.getAttribute('data-pid')}),ap?'Approved. The plan is active for 30 days.':'Rejected.');return}
+  if(b.hasAttribute('data-contact-save')){var ce=$('ocCe').value.trim(),cp=$('ocCp').value.trim();if(!/^\S+@\S+\.\S+$/.test(ce)){say('Enter a valid contact email.',true);return}if(cp&&!/^[+\d][\d\s-]{5,19}$/.test(cp)){say('Enter a valid phone number, for example +91 98765 43210.',true);return}run(sb().from('app_settings').upsert({key:'contact',value:{email:ce,phone:cp,show_phone:$('ocCs').checked},updated_at:new Date().toISOString()}),'Contact saved.');return}
   if(b.hasAttribute('data-upi-save')){var uid=$('ocUpi').value.trim(),unm=$('ocUpiN').value.trim();if(!/^[\w.\-]{2,}@[\w.\-]{2,}$/.test(uid)){say('Enter a valid UPI ID like name@bank.',true);return}run(sb().from('app_settings').upsert({key:'upi',value:{id:uid,name:unm},updated_at:new Date().toISOString()}),'UPI saved.');return}
   var pk=b.closest('[data-key]');
   if(pk&&b.hasAttribute('data-plan-save')){var g=function(s){return pk.querySelector(s)};run(sb().from('plans').update({name:g('[data-pn]').value.trim(),price_inr_month:Math.max(0,parseInt(g('[data-pp]').value,10)||0),max_accounts:Math.max(1,parseInt(g('[data-pa]').value,10)||1),daily_cap_per_account:Math.max(1,parseInt(g('[data-pd]').value,10)||1),active:g('[data-pv]').checked}).eq('key',pk.getAttribute('data-key')),'Plan saved.');return}
