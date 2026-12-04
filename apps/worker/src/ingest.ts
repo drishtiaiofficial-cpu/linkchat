@@ -17,7 +17,8 @@ export async function ingest(db: Db, rows: CommentRow[], now = Date.now()): Prom
     if (account.status !== 'active') { await mark('account_paused'); continue; }
     if (!row.from_id) { await mark('ignored'); continue; }
     const all = await db.select<Campaign>('campaigns', `account_id=eq.${account.id}&status=eq.active&select=id,media_id,keywords,link_url`);
-    const campaigns = all.filter((c) => c.media_id === null || c.media_id === row.media_id);
+    // An automation made for this exact post or reel always wins over the "every post" one.
+    const campaigns = all.filter((c) => c.media_id === null || c.media_id === row.media_id).sort((x, y) => Number(y.media_id !== null) - Number(x.media_id !== null));
     if (campaigns.length === 0) { await mark('no_campaign'); continue; }
 
     let chosen: { campaign: Campaign; cls: Classification } | null = null;
