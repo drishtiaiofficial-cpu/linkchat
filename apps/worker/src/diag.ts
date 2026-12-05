@@ -18,7 +18,7 @@ export function scrub(v: unknown): unknown {
 }
 
 /** POST /diag {account_id}: owner only. Shows what Meta says about our token's real permissions and about the latest comments Meta refused. Never returns the token. */
-export async function diagRoute(request: Request, env: Env, db: Db): Promise<Response> {
+async function diagInner(request: Request, env: Env, db: Db): Promise<Response> {
   const o = webOrigin(env);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(o) });
   if (request.method !== 'POST' || request.headers.get('origin') !== o) return json({ error: 'not allowed' }, 403, o);
@@ -49,4 +49,13 @@ export async function diagRoute(request: Request, env: Env, db: Db): Promise<Res
     comments.push({ username: j.username, comment_at: j.comment_at, our_error: j.error, meta_status: status, meta_answer: meta });
   }
   return json({ ok: true, permissions: scrub(permissions), comments }, 200, o);
+}
+
+/** Same as above, but if anything inside fails the owner sees the reason instead of a blank error. */
+export async function diagRoute(request: Request, env: Env, db: Db): Promise<Response> {
+  try {
+    return await diagInner(request, env, db);
+  } catch (e) {
+    return json({ ok: false, detail: 'Worker error: ' + String(e).slice(0, 300) }, 200, webOrigin(env));
+  }
 }
