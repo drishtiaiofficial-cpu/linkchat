@@ -58,6 +58,19 @@ export function commentOnlyError(e: string | null | undefined): boolean {
   return !!e && /\/(2534025|10900|2018292)\b/.test(e);
 }
 
+const REFUSED: ((k: string) => string)[] = [
+  (k) => `I couldn't DM you \u{1F615} Message me the word ${k} and I'll reply right away!`,
+  (k) => `DM me the word ${k} and I'll send it over \u{1F64C}`,
+  (k) => `Couldn't send you a DM! Message me ${k} and I'll reply asap \u{1F4E9}`,
+];
+
+/** Public reply used when Instagram refused the private reply: it asks the person to message us first. No link, no handle. */
+export function refusedText(keywords: string[] | null | undefined, seed: string): string {
+  const k = (keywords ?? []).map((x) => x.trim()).find((x) => /^[\p{L}\p{N}]{1,20}$/u.test(x)) ?? 'link';
+  const n = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return (REFUSED[n % REFUSED.length] ?? REFUSED[0]!)(k);
+}
+
 /** A user-written button title: max 20 chars, no links or handles. Otherwise null (default is used). */
 export function okBtn(t?: string | null): string | null {
   const s = (t ?? '').trim();
@@ -182,9 +195,13 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
         via = nudge ? `nudge_${out.via}` : out.via;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
       touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
-      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail });
+      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail, ...(!isLink && camp.reply_comment && commentOnlyError(res.detail) ? { pub_status: 'pending' } : {}) });
       if (res.ok && !nudge && r && r.ok && r.source === 'variant' && camp) await db.update('campaigns', `id=eq.${camp.id}`, { variant_seq: (camp.variant_seq ?? 0) + 1 });
       if (!isLink) await db.update('comments', `comment_id=eq.${enc(row.comment_id)}`, { status: res.ok ? 'sent' : 'failed' });
+      if (!res.ok && !isLink && row.from_id && commentOnlyError(res.detail)) {
+        // Instagram refused the private reply. If this person messages us first, the normal button flow can then send the link.
+        await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via: 'text' });
+      }
       if (res.ok && useGate && row.from_id) {
         await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via });
       }
@@ -226,18 +243,19 @@ export function pubText(variants: string[] | null | undefined, commentId: string
 /** At most one public reply per tick per account, only after the DM went out, with its own slower gap and hourly cap. */
 export async function pubReply(db: Db, env: Env, acc: Acc, now: number, log: string[]): Promise<void> {
   if (inQuiet(now)) return;
-  const [job] = await db.select<{ id: string; comment_id: string; campaign_id: string | null }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.pending&order=sent_at.asc&limit=1&select=id,comment_id,campaign_id`);
+  const [job] = await db.select<{ id: string; comment_id: string; campaign_id: string | null; status: string | null; error: string | null }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.pending&order=sent_at.asc&limit=1&select=id,comment_id,campaign_id,status,error`);
   if (!job) return;
   const recent = await db.select<{ pub_at: string }>('dm_jobs', `account_id=eq.${acc.id}&pub_status=eq.sent&pub_at=gte.${iso(now - 3_600_000)}&order=pub_at.desc&limit=60&select=pub_at`);
   const gap = Math.max(60, acc.pub_gap_seconds ?? 0) * 1000;
   if (recent.length >= PUB_PER_HOUR || (recent[0] && now - Date.parse(recent[0].pub_at) < gap)) return;
-  const [camp] = job.campaign_id ? await db.select<{ reply_comment: boolean | null; reply_variants: string[] | null; status: string | null; reply_seq: number | null }>('campaigns', `id=eq.${job.campaign_id}&select=reply_comment,reply_variants,status,reply_seq&limit=1`) : [];
+  const [camp] = job.campaign_id ? await db.select<{ reply_comment: boolean | null; reply_variants: string[] | null; status: string | null; reply_seq: number | null; keywords: string[] | null }>('campaigns', `id=eq.${job.campaign_id}&select=reply_comment,reply_variants,status,reply_seq,keywords&limit=1`) : [];
   if (!camp?.reply_comment || camp.status === 'paused' || camp.status === 'archived') { await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: 'skipped' }); return; }
   const [tok] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${acc.id}&select=token_enc&limit=1`);
   if (!tok || !acc.ig_user_id) return;
-  const res = await sendPublicReply(job.comment_id, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)), pubText(camp.reply_variants, job.comment_id, camp.reply_seq ?? 0));
+  const refused = job.status === 'failed' && commentOnlyError(job.error);
+  const res = await sendPublicReply(job.comment_id, await decryptToken(tok.token_enc, clean(env.TOKEN_KEY)), refused ? refusedText(camp.keywords, job.comment_id) : pubText(camp.reply_variants, job.comment_id, camp.reply_seq ?? 0));
   await db.update('dm_jobs', `id=eq.${job.id}`, { pub_status: res.ok ? 'sent' : 'failed', pub_at: iso(now) });
-  if (res.ok && job.campaign_id) await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_seq: (camp.reply_seq ?? 0) + 1 });
+  if (res.ok && !refused && job.campaign_id) await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_seq: (camp.reply_seq ?? 0) + 1 });
   log.push(res.ok ? `pub sent ${acc.id.slice(0, 8)}` : `pub failed ${acc.id.slice(0, 8)} ${res.detail}`);
   if (!res.ok && STOP.has(res.error)) {
     await db.update('campaigns', `id=eq.${job.campaign_id}`, { reply_comment: false });

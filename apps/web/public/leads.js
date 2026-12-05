@@ -26,7 +26,7 @@ window.LC_leads=async function(S,el,a){
   list.forEach(function(j){if(j.status==='sent'||j.status==='dry_run')dm++;if(link[String(j.comment_id)])got++;if(j.pub_status==='sent')rep++;if(j.status==='queued')wait++;else if(j.status==='failed'||j.status==='skipped'||j.status==='expired')bad++});
   var T={},ids=list.slice(0,200).map(function(j){return j.comment_id});
   if(ids.length){var c=await sb.from('comments').select('comment_id,text').in('comment_id',ids);if(my!==busy)return;(c.data||[]).forEach(function(x){T[x.comment_id]=x.text})}
-  function st(j){var id=String(j.comment_id),pr=a.mode==='live'?'':' (practice)';if(link[id])return 'Got the link'+pr;if(j.status==='sent')return 'DM sent';if(j.status==='dry_run')return 'DM'+pr;if(j.status==='queued')return 'Waiting';return 'Not sent'+(j.error?': '+j.error:'')}
+  function st(j){var id=String(j.comment_id),pr=a.mode==='live'?'':' (practice)';if(link[id])return 'Got the link'+pr;if(j.status==='sent')return 'DM sent';if(j.status==='dry_run')return 'DM'+pr;if(j.status==='queued')return 'Waiting';if(/2534025/.test(j.error||''))return 'Instagram blocked this DM. The person must message you first (a public reply asks them to).';return 'Not sent'+(j.error?': '+j.error:'')}
   var lines=[['username','comment','post','time','status'].map(csv).join(',')];
   var h='<div class="n-hero"><h1>Leads</h1><p>Everyone who commented and what happened.</p></div><select id="ldF" aria-label="Filter by post">'+opts+'</select>'+
     '<div class="ld-st"><div><b>'+list.length+'</b>comments</div><div><b>'+dm+'</b>DMs</div><div><b>'+got+'</b>got link</div><div><b>'+rep+'</b>replies</div><div><b>'+wait+'</b>waiting</div><div><b>'+bad+'</b>not sent</div></div>';
