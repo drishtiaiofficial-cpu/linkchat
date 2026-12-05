@@ -12,7 +12,7 @@ function arr(v){return Array.isArray(v)?v:[]}
 function role(){return document.body.dataset.role||''}
 function https(u){try{return new URL(u).protocol==='https:'&&!/\s/.test(u)}catch(e){return false}}
 function okCustom(t){return t.length<=400&&words(t)<=45&&emo(t)<=3&&!URLISH.test(t)}
-function defGate(follow,h,name){return follow?'Hey '+name+', so glad you\'re here! 😊 Follow @'+h+' first, then tap below and I\'ll send the link right away.':'Hey '+name+', thanks for stopping by! 😊 Tap below and I\'ll send the link right away.'}
+function defGate(follow,h,name){return 'Hey '+name+', thanks for stopping by! 😊 Tap below and I\'ll send the link right away.'}
 function defNudge(h){return 'Oops! Looks like you haven\'t followed @'+h+' yet 👀 Please visit the profile, hit Follow, then tap the button.'}
 function numOrNull(v,lo,hi,name){v=String(v).trim();if(v==='')return null;var n=Number(v);if(!isFinite(n)||n%1!==0||n<lo||n>hi)throw new Error(name+': '+lo+' to '+hi+' (or leave empty)');return n}
 function acc(){return S.accs.find(function(a){return a.id===S.id})||null}

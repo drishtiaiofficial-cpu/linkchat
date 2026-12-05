@@ -10,8 +10,8 @@ describe('custom messages', () => {
     expect(t).toContain('access');
   });
   it('falls back to the default when the custom text has a link or too many emoji', () => {
-    expect(gateText({ ...camp, gate_text: 'Go to example.com now' }, 'alex', 'me')).toContain('@me');
-    expect(gateText({ ...camp, gate_text: '\u{1F60A}\u{1F60A}\u{1F60A}\u{1F60A} hi' }, 'alex', 'me')).toContain('@me');
+    expect(gateText({ ...camp, gate_text: 'Go to example.com now' }, 'alex', 'me')).toContain('Tap below');
+    expect(gateText({ ...camp, gate_text: '\u{1F60A}\u{1F60A}\u{1F60A}\u{1F60A} hi' }, 'alex', 'me')).toContain('Tap below');
   });
   it('custom follow reminder fills {handle}; a bad one falls back to the default', () => {
     expect(nudgeText({ ...camp, nudge_text: 'Almost! Follow {handle} then tap' }, 'me')).toBe('Almost! Follow @me then tap');

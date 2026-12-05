@@ -47,11 +47,10 @@ const okCustom = (t: string): boolean => t.length <= 400 && countWords(t) <= 45 
 /** First message of the button flow: never contains a link. A custom text is used only if it is clean. */
 export function gateText(camp: Camp, username: string | null, handle?: string | null): string {
   const name = safeName(username);
-  const custom = (camp.gate_text ?? '').trim();
-  if (custom && okCustom(custom)) return custom.split('{name}').join(name ?? 'there');
   const h = safeName(handle);
-  if (camp.require_follow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! 😊 Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
-  return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! 😊 Tap below and I'll send the link right away.`;
+  const custom = (camp.gate_text ?? '').trim();
+  if (custom && okCustom(custom)) return custom.split('{name}').join(name ?? 'there').split('{handle}').join(h ? `@${h}` : 'us');
+  return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! \u{1F60A} Tap below and I'll send the link right away.`;
 }
 /** Errors that are about one comment only (Meta refuses a private reply to it, it already has one, or it was deleted). They say nothing about the account, so they must not stop Live sending. */
 export function commentOnlyError(e: string | null | undefined): boolean {
@@ -155,7 +154,11 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const row = byId.get(p.job.id)!;
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
-    const useGate = !isLink && camp?.flow === 'gate';
+    const wantsGate = !isLink && camp?.flow === 'gate';
+    // A fan who already follows needs no follow step: if Meta tells us so before the first DM, the link is sent directly.
+    const probe = wantsGate && camp?.require_follow && row.from_id ? await isFollowing(row.from_id, token) : null;
+    if (wantsGate && camp?.require_follow && row.from_id) await db.insert('heartbeat', { name: 'follow_probe', at: iso(now), info: { result: probe, user: row.username } }, { onConflict: 'name' });
+    const useGate = wantsGate && probe !== true;
     const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
