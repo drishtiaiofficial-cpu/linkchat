@@ -155,16 +155,12 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const row = byId.get(p.job.id)!;
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
-    const wantsGate = !isLink && camp?.flow === 'gate';
-    // A fan who already follows needs no follow step: if Meta tells us so before the first DM, the link is sent directly.
-    const probe = wantsGate && camp?.require_follow && row.from_id ? await isFollowing(row.from_id, token) : null;
-    if (wantsGate && camp?.require_follow && row.from_id) await db.insert('heartbeat', { name: 'follow_probe', at: iso(now), info: { result: probe, user: row.username } }, { onConflict: 'name' });
-    const useGate = wantsGate && probe !== true;
+    const useGate = !isLink && camp?.flow === 'gate';
     const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
     const nudgeTries = nudge ? ((await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link[\d.]*$/, ''))}&select=tries&limit=1`))[0]?.tries ?? 0) : 0;
-    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle, nudgeTries) : useGate ? gateText(camp, row.username, acc.handle, probe === false) : r && r.ok ? r.text : null;
+    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle, nudgeTries) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
     if (nudge && nudgeTries >= MAX_NUDGES) {
       // Reminders are used up: stay quiet. If they follow later and tap again, the link goes out at once.
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
@@ -180,8 +176,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       let via = 'text';
       if (useGate || nudge) {
         const prof = handle ? { kind: 'url' as const, title: okBtn(camp.profile_button) ?? 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
-        const tap = { kind: 'postback' as const, title: nudge || probe === false ? (okBtn(camp.follow_ok_button) ?? "I'm following ✅") : buttonTitle(camp), payload: 'LINK' };
-        const out = await sendWithButtons(acc.ig_user_id, token, to, text, (nudge || probe === false) && prof ? [prof, tap] : [tap]);
+        const tap = { kind: 'postback' as const, title: nudge ? (okBtn(camp.follow_ok_button) ?? "I'm following ✅") : buttonTitle(camp), payload: 'LINK' };
+        const out = await sendWithButtons(acc.ig_user_id, token, to, text, nudge && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
