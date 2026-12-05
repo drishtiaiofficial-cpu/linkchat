@@ -7,6 +7,7 @@ import { connectStart, oauthCallback, refreshDue } from './oauth.js';
 import { aiRoute } from './ai.js';
 import { redirect } from './track.js';
 import { legalResponse, type LegalKind } from './legal.js';
+import { diagRoute } from './diag.js';
 import { mediaList } from './media.js';
 import { tokenCheck } from './tokencheck.js';
 import { runLive } from './live.js';
@@ -38,6 +39,7 @@ export async function handle(request: Request, env: Env, ctx?: Ctx): Promise<Res
   if (lp && request.method === 'GET') return legalResponse(makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)), lp[1] as LegalKind);
   const rm = /^\/r\/([A-Za-z0-9]{6,12})$/.exec(url.pathname);
   if (rm && (request.method === 'GET' || request.method === 'HEAD')) return redirect(request, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)), rm[1] ?? '', (p) => { if (ctx) ctx.waitUntil(p); });
+  if (url.pathname === '/diag') return diagRoute(request, env, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)));
   if (url.pathname === '/ai') return aiRoute(request, env, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)));
   if (url.pathname === '/media') return mediaList(request, env, makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)));
   if (request.method === 'GET') {
