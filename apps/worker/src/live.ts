@@ -80,7 +80,7 @@ export function nudgeText(camp: Camp, handle?: string | null, n = 0): string {
   if (custom && okCustom(custom)) return custom.split('{handle}').join(who);
   return (NUDGES[Math.abs(n) % NUDGES.length] ?? NUDGES[0]!)(who);
 }
-const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? "I'm following ✅" : 'Send me the link');
+const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || 'Send me the link';
 
 /** Live sending: at most one DM per account per cron tick. Off unless the LIVE_ENABLED secret is "true". Returns DB calls used. */
 export async function runLive(raw: Db, env: Env, now: number, log: string[]): Promise<number> {
@@ -180,8 +180,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       let via = 'text';
       if (useGate || nudge) {
         const prof = handle ? { kind: 'url' as const, title: okBtn(camp.profile_button) ?? 'Visit Profile', url: `https://www.instagram.com/${handle}/` } : null;
-        const tap = { kind: 'postback' as const, title: nudge ? (okBtn(camp.follow_ok_button) ?? "I'm following ✅") : buttonTitle(camp), payload: 'LINK' };
-        const out = await sendWithButtons(acc.ig_user_id, token, to, text, camp.require_follow && prof ? [prof, tap] : [tap]);
+        const tap = { kind: 'postback' as const, title: nudge || probe === false ? (okBtn(camp.follow_ok_button) ?? "I'm following ✅") : buttonTitle(camp), payload: 'LINK' };
+        const out = await sendWithButtons(acc.ig_user_id, token, to, text, (nudge || probe === false) && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
