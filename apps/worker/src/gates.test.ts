@@ -31,7 +31,7 @@ describe('button flow replies', () => {
     await ingestMessages(db, [{ ig_user_id: '99', sender_id: 'u1', mid: 'm1', text: 'Send me the link' }], NOW);
     const job = writes.find((w) => w.table === 'dm_jobs')?.data;
     expect(job?.stage).toBe('link');
-    expect(job?.comment_id).toBe('c1:link0');
+    expect(job?.comment_id).toMatch(/^c1:link0\.\d+$/);
     expect(Date.parse(String(job?.deadline_at)) - NOW).toBe(86_400_000);
   });
   it('stop opts the person out and sends nothing', async () => {

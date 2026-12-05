@@ -15,7 +15,6 @@ interface Gate { id: string; comment_id: string; campaign_id: string | null; use
 
 /** A person answered our button message: queue the link DM. The 24h window counts from their reply. Text only matters for opt-out. */
 async function applyReply(db: Db, acc: Acc, g: Gate, senderId: string, text: string, at: number): Promise<string> {
-  if ((g.tries ?? 0) >= 3) { await db.update('dm_gates', `id=eq.${g.id}`, { status: 'expired' }); return 'too_many_tries'; }
   if (isOptOut(text)) {
     await db.update('dm_gates', `id=eq.${g.id}`, { status: 'optout', replied_at: iso(at) });
     await db.insert('contacts', { workspace_id: acc.workspace_id, account_id: acc.id, ig_user_id: senderId, username: g.username, opted_out: true }, { onConflict: 'account_id,ig_user_id' });
@@ -24,7 +23,7 @@ async function applyReply(db: Db, acc: Acc, g: Gate, senderId: string, text: str
   if (!(await db.update('dm_gates', `id=eq.${g.id}&status=eq.waiting`, { status: 'ready', replied_at: iso(at) }))) return 'gate_update_failed';
   // comment_at is set 6 days back so the normal 7 day rule becomes a 24h deadline from the reply.
   await db.insert('dm_jobs', {
-    workspace_id: acc.workspace_id, account_id: acc.id, comment_id: `${g.comment_id}:link${g.tries ?? 0}`, campaign_id: g.campaign_id, status: 'queued',
+    workspace_id: acc.workspace_id, account_id: acc.id, comment_id: `${g.comment_id}:link${g.tries ?? 0}.${Math.floor(at / 1000)}`, campaign_id: g.campaign_id, status: 'queued',
     stage: 'link', recipient_id: senderId, from_id: senderId, username: g.username, reel_id: g.reel_id,
     deadline_at: iso(at + DAY), comment_at: iso(at - 6 * DAY), decision: { stage: 'link' },
   }, { onConflict: 'comment_id', ignoreDuplicates: true });

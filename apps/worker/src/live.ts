@@ -65,11 +65,20 @@ export function okBtn(t?: string | null): string | null {
   return s;
 }
 
-export function nudgeText(camp: Camp, handle?: string | null): string {
+export const MAX_NUDGES = 3;
+const NUDGES: ((h: string) => string)[] = [
+  (h) => `Oops! Looks like you haven't followed ${h} yet \u{1F440} Please visit the profile, hit Follow, then tap the button.`,
+  (h) => `Almost there! Follow ${h} first, then tap the button again and I'll send the link right away \u{1F642}`,
+  (h) => `I still can't see you in the followers of ${h} \u{1F64F} Tap Visit Profile, follow, then tap the button once more.`,
+];
+
+/** The reminder sent when someone taps before following. Default texts rotate (n = reminders already sent); a custom text is used as written. */
+export function nudgeText(camp: Camp, handle?: string | null, n = 0): string {
   const h = safeName(handle);
+  const who = h ? `@${h}` : 'us';
   const custom = (camp.nudge_text ?? '').trim();
-  if (custom && okCustom(custom)) return custom.split('{handle}').join(h ? `@${h}` : 'us');
-  return `Oops! Looks like you haven't followed ${h ? `@${h}` : 'us'} yet \u{1F440} Please visit the profile, hit Follow, then tap the button.`;
+  if (custom && okCustom(custom)) return custom.split('{handle}').join(who);
+  return (NUDGES[Math.abs(n) % NUDGES.length] ?? NUDGES[0]!)(who);
 }
 const buttonTitle = (camp: Camp): string => (camp.gate_button ?? '').trim().slice(0, 20) || (camp.require_follow ? "I'm following ✅" : 'Send me the link');
 
@@ -150,8 +159,14 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
-    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
-    if (!camp || !text || (isLink && !row.recipient_id)) {
+    const nudgeTries = nudge ? ((await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link[\d.]*$/, ''))}&select=tries&limit=1`))[0]?.tries ?? 0) : 0;
+    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle, nudgeTries) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
+    if (nudge && nudgeTries >= MAX_NUDGES) {
+      // Reminders are used up: stay quiet. If they follow later and tap again, the link goes out at once.
+      touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
+      await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'skipped', error: 'follow_nudge_limit' });
+      await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link[\d.]*$/, ''))}`, { status: 'waiting' });
+    } else if (!camp || !text || (isLink && !row.recipient_id)) {
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, { status: 'failed', error: 'compose_failed' });
     } else if (await claimRow(db, 'dm_jobs', `id=eq.${row.id}&status=eq.queued`, { status: 'failed', error: 'sending', message: text, attempts: 1 })) {
@@ -173,7 +188,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
       if (res.ok && useGate && row.from_id) {
         await db.insert('dm_gates', { workspace_id: acc.workspace_id, account_id: id, dm_job_id: row.id, comment_id: row.comment_id, igsid: row.from_id, campaign_id: camp.id, username: row.username, reel_id: row.reel_id, status: 'waiting', via });
       }
-      const origComment = row.comment_id.replace(/:link\d*$/, '');
+      const origComment = row.comment_id.replace(/:link[\d.]*$/, '');
       if (res.ok && isLink && !nudge) await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}`, { status: 'delivered', delivered_at: iso(now) });
       if (res.ok && nudge) {
         const [gt] = await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}&select=tries&limit=1`);
