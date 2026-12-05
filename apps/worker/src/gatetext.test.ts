@@ -13,6 +13,10 @@ describe('custom messages', () => {
     expect(gateText({ ...camp, gate_text: 'Go to example.com now' }, 'alex', 'me')).toContain('Tap below');
     expect(gateText({ ...camp, gate_text: '\u{1F60A}\u{1F60A}\u{1F60A}\u{1F60A} hi' }, 'alex', 'me')).toContain('Tap below');
   });
+  it('asks to follow in the first message only when Meta says they do not follow', () => {
+    expect(gateText({ ...camp }, 'alex', 'me', true)).toContain('Follow @me first');
+    expect(gateText({ ...camp }, 'alex', 'me')).not.toContain('Follow @me');
+  });
   it('custom follow reminder fills {handle}; a bad one falls back to the default', () => {
     expect(nudgeText({ ...camp, nudge_text: 'Almost! Follow {handle} then tap' }, 'me')).toBe('Almost! Follow @me then tap');
     expect(nudgeText({ ...camp, nudge_text: 'see example.com' }, 'me')).toContain('@me');

@@ -66,6 +66,8 @@ export async function pollGates(raw: Db, env: Env, now: number, log: string[]): 
   if (!msgs) { log.push('poll api failed'); return calls; }
   const since = Date.parse(g.replied_at ?? g.created_at);
   const reply = msgs.filter((m) => m.from === g.igsid && m.at > since).sort((a, b) => a.at - b.at)[0];
+  const mine = msgs.filter((m) => m.from === g.igsid);
+  await db.insert('heartbeat', { name: 'poll_debug', at: iso(now), info: { gate: g.id.slice(0, 8), since: Number.isFinite(since) ? iso(since) : null, seen: msgs.length, from_user: mine.length, newest: msgs.slice(0, 6).map((m) => ({ who: m.from === g.igsid ? 'user' : 'us', at: Number.isFinite(m.at) ? iso(m.at) : null, text: m.text.slice(0, 24) })) } }, { onConflict: 'name' });
   if (!reply) { log.push('poll none'); return calls; }
   log.push(`poll ${await applyReply(db, acc, g, g.igsid, reply.text, reply.at)}`);
   return calls;

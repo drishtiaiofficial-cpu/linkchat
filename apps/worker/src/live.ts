@@ -45,11 +45,12 @@ export function liveConfig(acc: Acc, now: number) {
 const okCustom = (t: string): boolean => t.length <= 400 && countWords(t) <= 45 && countEmoji(t) <= 3 && !/https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i.test(t);
 
 /** First message of the button flow: never contains a link. A custom text is used only if it is clean. */
-export function gateText(camp: Camp, username: string | null, handle?: string | null): string {
+export function gateText(camp: Camp, username: string | null, handle?: string | null, needFollow = false): string {
   const name = safeName(username);
   const h = safeName(handle);
   const custom = (camp.gate_text ?? '').trim();
   if (custom && okCustom(custom)) return custom.split('{name}').join(name ?? 'there').split('{handle}').join(h ? `@${h}` : 'us');
+  if (needFollow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! \u{1F60A} Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
   return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! \u{1F60A} Tap below and I'll send the link right away.`;
 }
 /** Errors that are about one comment only (Meta refuses a private reply to it, it already has one, or it was deleted). They say nothing about the account, so they must not stop Live sending. */
@@ -163,7 +164,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
     const nudgeTries = nudge ? ((await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link[\d.]*$/, ''))}&select=tries&limit=1`))[0]?.tries ?? 0) : 0;
-    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle, nudgeTries) : useGate ? gateText(camp, row.username, acc.handle) : r && r.ok ? r.text : null;
+    const text = !camp ? null : nudge ? nudgeText(camp, acc.handle, nudgeTries) : useGate ? gateText(camp, row.username, acc.handle, probe === false) : r && r.ok ? r.text : null;
     if (nudge && nudgeTries >= MAX_NUDGES) {
       // Reminders are used up: stay quiet. If they follow later and tap again, the link goes out at once.
       touched = true; q.complete(p.job, { ok: false, error: 'COMPOSE_FAILED' }, now);
