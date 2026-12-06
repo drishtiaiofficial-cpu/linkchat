@@ -114,6 +114,8 @@ export async function runLive(raw: Db, env: Env, now: number, log: string[]): Pr
     if (!(await lease(db, acc.id, now))) { log.push(`live ${acc.id.slice(0, 8)} busy`); continue; }
     try { await liveOne(db, env, acc, now, log); } catch (e) { log.push(`live error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
     try { await pubReply(db, env, acc, now, log); } catch (e) { log.push(`pub error ${acc.id.slice(0, 8)} ${String(e).slice(0, 80)}`); }
+    // Finished: free the lease at once, so a comment that arrives right now is not made to wait for the next cron run.
+    await db.update('heartbeat', `name=eq.${enc(`live_lease:${acc.id}`)}`, { at: iso(0) });
   }
   return calls;
 }

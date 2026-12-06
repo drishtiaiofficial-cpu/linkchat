@@ -52,6 +52,12 @@ describe('live sending', () => {
     await runLive(paused, env, NOW, []);
     expect(f).not.toHaveBeenCalled();
   });
+  it('frees the lease when the run is finished', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 200 }));
+    const { db, writes } = await setup();
+    await runLive(db, env, NOW, []);
+    expect(writes.some((w) => w.table === 'heartbeat' && w.data.at === new Date(0).toISOString())).toBe(true);
+  });
   it('skips an account whose lease is held by another run', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);

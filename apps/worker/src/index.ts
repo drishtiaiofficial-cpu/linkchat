@@ -30,7 +30,7 @@ function kick(env: Env, ctx?: Ctx): void {
   const log: string[] = [];
   const t0 = Date.now();
   // kick_debug shows what each instant run did: "started" without "done" means it was cut off.
-  const note = (stage: string) => db.insert('heartbeat', { name: 'kick_debug', at: new Date().toISOString(), info: { stage, start: new Date(t0).toISOString(), ms: Date.now() - t0, log: log.slice(0, 6) } }, { onConflict: 'name' });
+  const note = (stage: string) => db.insert('heartbeat', { name: `kick_${Math.floor(t0 / 10_000) % 12}`, at: new Date().toISOString(), info: { stage, start: new Date(t0).toISOString(), ms: Date.now() - t0, log: log.slice(0, 6) } }, { onConflict: 'name' });
   ctx.waitUntil((async () => {
     await note('started');
     try { await runLive(db, env, Date.now(), log); } catch (e) { log.push(`error ${String(e).slice(0, 80)}`); console.log('instant run failed', String(e).slice(0, 200)); }
