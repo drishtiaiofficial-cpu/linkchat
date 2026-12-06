@@ -74,10 +74,13 @@ export function extractMessages(payload: unknown): MessageRow[] {
   const rows: MessageRow[] = [];
   if (!isObj(payload) || payload.object !== 'instagram' || !Array.isArray(payload.entry)) return rows;
   for (const entry of payload.entry) {
-    if (!isObj(entry) || !Array.isArray(entry.messaging)) continue;
+    if (!isObj(entry)) continue;
     const igUserId = str(entry.id);
     if (!igUserId) continue;
-    for (const ev of entry.messaging) {
+    const evs: unknown[] = Array.isArray(entry.messaging) ? [...entry.messaging] : [];
+    // Meta can also send messages and button taps inside "changes" (field messages / messaging_postbacks).
+    if (Array.isArray(entry.changes)) for (const c of entry.changes) if (isObj(c) && (c.field === 'messages' || c.field === 'messaging_postbacks') && isObj(c.value)) evs.push(c.value);
+    for (const ev of evs) {
       if (!isObj(ev) || !isObj(ev.sender)) continue;
       const m = isObj(ev.message) ? ev.message : isObj(ev.postback) ? ev.postback : null;
       if (!m) continue;

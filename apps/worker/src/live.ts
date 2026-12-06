@@ -1,6 +1,6 @@
 import { AccountQueue, DEFAULT_SAFETY, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
-import { sendWithButtons } from './buttons.js';
+import { sendLinkCard, sendWithButtons } from './buttons.js';
 import { sendLink } from './track.js';
 import { isFollowing, sendDm, sendPublicReply, type DmTarget, type SendOutcome } from './instagram.js';
 import type { Db } from './db.js';
@@ -54,8 +54,8 @@ export function gateText(camp: Camp, username: string | null, handle?: string | 
   const h = safeName(handle);
   const custom = (camp.gate_text ?? '').trim();
   if (custom && okCustom(custom)) return custom.split('{name}').join(name ?? 'there').split('{handle}').join(h ? `@${h}` : 'us');
-  if (needFollow) return `Hey${name ? ` ${name}` : ''}, so glad you're here! \u{1F60A} Follow ${h ? `@${h}` : 'us'} first, then tap below and I'll send the link right away.`;
-  return `Hey${name ? ` ${name}` : ''}, thanks for stopping by! \u{1F60A} Tap below and I'll send the link right away.`;
+  if (needFollow) return `Hey${name ? ` ${name}` : ''}! \u{1F389} Follow ${h ? `@${h}` : 'us'} first, then tap the button below and your link is on its way \u{1F680}`;
+  return `Hey${name ? ` ${name}` : ''}! \u{1F389} Thanks for commenting! Tap the button below and your link is on its way \u{1F680}`;
 }
 /** Errors that are about one comment only (Meta refuses a private reply to it, it already has one, or it was deleted). They say nothing about the account, so they must not stop Live sending. */
 export function commentOnlyError(e: string | null | undefined): boolean {
@@ -84,9 +84,9 @@ export function okBtn(t?: string | null): string | null {
 
 export const MAX_NUDGES = 3;
 const NUDGES: ((h: string) => string)[] = [
-  (h) => `Oops! Looks like you haven't followed ${h} yet \u{1F440} Please visit the profile, hit Follow, then tap the button.`,
-  (h) => `Almost there! Follow ${h} first, then tap the button again and I'll send the link right away \u{1F642}`,
-  (h) => `I still can't see you in the followers of ${h} \u{1F64F} Tap Visit Profile, follow, then tap the button once more.`,
+  (h) => `Hold on! \u{1F440} I can't see you following ${h} yet. Tap Visit Profile, hit Follow, then press the button again \u{1F4AA}`,
+  (h) => `Almost there! \u{1F64C} Follow ${h} first, then tap the button and your link lands right away \u{1F680}`,
+  (h) => `Last try! \u{1F64F} Follow ${h}, come back and tap the button once more. Your link is waiting \u2728`,
 ];
 
 /** The reminder sent when someone taps before following. Default texts rotate (n = reminders already sent); a custom text is used as written. */
@@ -205,6 +205,10 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
         const out = await sendWithButtons(acc.ig_user_id, token, to, text, nudge && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
+      } else if (isLink && camp) {
+        const out = await sendLinkCard(acc.ig_user_id, token, to, text, sendLink(camp));
+        res = out.res;
+        via = `link_${out.via}`;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
       touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
       await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail, ...(!isLink && camp.reply_comment && commentOnlyError(res.detail) ? { pub_status: 'pending' } : {}) });

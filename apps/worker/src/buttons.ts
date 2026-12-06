@@ -16,6 +16,20 @@ export function chipMessage(text: string, buttons: Btn[]): Record<string, unknow
   return { text, quick_replies: chips };
 }
 
+/** The words of a link message without the link itself (the link goes into the button). */
+export function leadText(text: string, url: string): string {
+  const t = text.split(url).join(' ').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,!.?:])/g, '$1').trim().replace(/[:\-\u2013\u2014]+$/, '').trim();
+  return t || 'Here you go \u{1F447}';
+}
+
+/** The link DM: a card with an Open link button. If Meta refuses the card, plain text with the link alone on its own line (so it always turns blue). */
+export async function sendLinkCard(igId: string, token: string, to: DmTarget, text: string, url: string): Promise<{ res: SendOutcome; via: string }> {
+  const lead = leadText(text, url);
+  const res = await sendDm(igId, token, to, buttonMessage(lead, [{ kind: 'url', title: 'Open link', url }]));
+  if (res.ok || res.error !== 'SEND_FAILED') return { res, via: 'card' };
+  return { res: await sendDm(igId, token, to, { text: `${lead}\n\n${url}` }), via: 'text' };
+}
+
 /** Tries the button card, then chips, then plain text. Only a plain SEND_FAILED moves to the next try; rate limits and token errors stop at once. */
 export async function sendWithButtons(igId: string, token: string, to: DmTarget, text: string, buttons: Btn[]): Promise<{ res: SendOutcome; via: string }> {
   let res = await sendDm(igId, token, to, buttonMessage(text, buttons));

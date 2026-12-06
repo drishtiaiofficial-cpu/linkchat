@@ -10,8 +10,8 @@ describe('custom messages', () => {
     expect(t).toContain('access');
   });
   it('falls back to the default when the custom text has a link or too many emoji', () => {
-    expect(gateText({ ...camp, gate_text: 'Go to example.com now' }, 'alex', 'me')).toContain('Tap below');
-    expect(gateText({ ...camp, gate_text: '\u{1F60A}\u{1F60A}\u{1F60A}\u{1F60A} hi' }, 'alex', 'me')).toContain('Tap below');
+    expect(gateText({ ...camp, gate_text: 'Go to example.com now' }, 'alex', 'me')).toContain('Tap the button');
+    expect(gateText({ ...camp, gate_text: '\u{1F60A}\u{1F60A}\u{1F60A}\u{1F60A} hi' }, 'alex', 'me')).toContain('Tap the button');
   });
   it('asks to follow in the first message only when Meta says they do not follow', () => {
     expect(gateText({ ...camp }, 'alex', 'me', true)).toContain('Follow @me first');
