@@ -23,9 +23,9 @@ export function leadText(text: string, url: string): string {
 }
 
 /** The link DM: a card with an Open link button. If Meta refuses the card, plain text with the link alone on its own line (so it always turns blue). */
-export async function sendLinkCard(igId: string, token: string, to: DmTarget, text: string, url: string): Promise<{ res: SendOutcome; via: string }> {
+export async function sendLinkCard(igId: string, token: string, to: DmTarget, text: string, url: string, title = 'Open link'): Promise<{ res: SendOutcome; via: string }> {
   const lead = leadText(text, url);
-  const res = await sendDm(igId, token, to, buttonMessage(lead, [{ kind: 'url', title: 'Open link', url }]));
+  const res = await sendDm(igId, token, to, buttonMessage(lead, [{ kind: 'url', title, url }]));
   if (res.ok || res.error !== 'SEND_FAILED') return { res, via: 'card' };
   return { res: await sendDm(igId, token, to, { text: `${lead}\n\n${url}` }), via: 'text' };
 }
