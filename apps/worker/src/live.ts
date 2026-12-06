@@ -1,4 +1,4 @@
-import { AccountQueue, DEFAULT_SAFETY, HARD_FLOOR_GAP_SECONDS, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
+import { AccountQueue, DEFAULT_SAFETY, MAX_DM_PER_PERSON_PER_DAY, compose, personKey, countEmoji, countWords, emptyState, safeName } from '../../../packages/core/src/index.js';
 import { decryptToken } from './crypto.js';
 import { sendWithButtons } from './buttons.js';
 import { sendLink } from './track.js';
@@ -18,6 +18,10 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const clean = (v: string | undefined) => (v ?? '').trim();
 const enc = encodeURIComponent;
 const LEASE_MS = 20_000;
+/** A person who tapped the button gets the link almost at once; first messages keep the full gap. */
+export const LINK_FLOOR_SEC = 3;
+const MAX_WAIT_MS = 12_000;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const claimRow = (db: Db, t: string, q: string, p: unknown): Promise<boolean> => (db.claim ? db.claim(t, q, p) : db.update(t, q, p));
 /** One run per account at a time (cron and instant webhook runs must never overlap). */
 async function lease(db: Db, accId: string, now: number): Promise<boolean> {
@@ -114,7 +118,8 @@ export async function runLive(raw: Db, env: Env, now: number, log: string[]): Pr
   return calls;
 }
 
-async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): Promise<void> {
+async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]): Promise<void> {
+  let now = now0;
   const id = acc.id;
   const tag = id.slice(0, 8);
   const stop = async (why: string) => {
@@ -150,21 +155,28 @@ async function liveOne(db: Db, env: Env, acc: Acc, now: number, log: string[]): 
   const perPerson = new Map<string, number>();
   for (const h of hist) if (h.from_id && h.stage !== 'link') perPerson.set(h.from_id, (perPerson.get(h.from_id) ?? 0) + 1);
   const maxPer = acc.person_daily_max && acc.person_daily_max > 0 ? acc.person_daily_max : MAX_DM_PER_PERSON_PER_DAY;
+  // People who tapped the button come first: while any link is waiting, first messages wait.
+  const hasLink = jobs.some((j) => j.stage === 'link');
   for (const j of jobs) {
     if (j.stage === 'link') q.enqueue(j.id, j.reel_id ?? 'none', `${j.from_id ?? j.id}#link`, Date.parse(j.comment_at), j.from_id ?? j.id);
-    else if ((perPerson.get(j.from_id ?? '') ?? 0) < maxPer) q.enqueue(j.id, j.reel_id ?? 'none', personKey(j.from_id ?? j.id, j.reel_id), Date.parse(j.comment_at), j.from_id ?? j.id);
+    else if (!hasLink && (perPerson.get(j.from_id ?? '') ?? 0) < maxPer) q.enqueue(j.id, j.reel_id ?? 'none', personKey(j.from_id ?? j.id, j.reel_id), Date.parse(j.comment_at), j.from_id ?? j.id);
   }
 
   // Short gap only for the link a person asked for (never below the hard floor); a first message never uses it.
   let touched = false;
   const origNext = q.state.nextAllowedAt;
-  const hasLink = jobs.some((j) => j.stage === 'link');
-  if (hasLink && q.state.lastSentAt) q.state.nextAllowedAt = Math.min(origNext, q.state.lastSentAt + Math.max(HARD_FLOOR_GAP_SECONDS, acc.link_gap_seconds ?? 0) * 1000);
-  const p = q.prepare(now);
-  const held = p.kind === 'ready' && hasLink && byId.get(p.job.id)?.stage !== 'link';
+  if (hasLink && q.state.lastSentAt) q.state.nextAllowedAt = Math.min(origNext, q.state.lastSentAt + Math.max(LINK_FLOOR_SEC, acc.link_gap_seconds ?? 0) * 1000);
+  let p = q.prepare(now);
+  // A short wait (a few seconds) is waited out here instead of being left for the next cron run.
+  if (p.kind === 'wait' && p.reason === 'gap' && p.retryAt - now <= MAX_WAIT_MS) {
+    const w = p.retryAt - now + 50;
+    await sleep(w);
+    now += w;
+    p = q.prepare(now);
+  }
   log.push(`live ${tag} jobs=${jobs.length} ${p.kind}${p.kind === 'wait' ? `:${p.reason}` : ''}`);
   let stopWhy: string | null = null;
-  if (p.kind === 'ready' && !held) {
+  if (p.kind === 'ready') {
     const row = byId.get(p.job.id)!;
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;

@@ -20,7 +20,7 @@ export async function tokenCheck(db: Db, env: Env, now: number, log: string[]): 
       const d = await debugToken(clean(env.META_APP_ID), clean(env.APP_SECRET), token);
       const ig = acc ? await getIgUser(acc.ig_user_id, token) : null;
       const subs = acc ? await getSubscribedFields(acc.ig_user_id, token) : null;
-      const resub = acc && subs && !subs.includes('messages') ? await subscribeWebhooks(acc.ig_user_id, token) : null;
+      const resub = acc && subs && (!subs.includes('messages') || !subs.includes('messaging_postbacks')) ? await subscribeWebhooks(acc.ig_user_id, token) : null;
       const [gate] = acc ? await db.select<{ igsid: string }>('dm_gates', `account_id=eq.${r.account_id}&order=created_at.desc&limit=1&select=igsid`) : [];
       const convo = acc && gate ? await probeConversation(acc.ig_user_id, gate.igsid, token) : null;
       const follow = gate ? await probeFollow(gate.igsid, token) : null;

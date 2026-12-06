@@ -94,9 +94,16 @@ export default {
       let sent = 0;
       let error: string | null = null;
       let liveCalls = 0;
-      try { liveCalls = await runLive(db, env, Date.now(), log); } catch (e) { log.push(`live error ${String(e).slice(0, 80)}`); }
       let pollCalls = 0;
-      try { pollCalls = await pollGates(db, env, Date.now(), log); } catch (e) { log.push(`poll error ${String(e).slice(0, 80)}`); }
+      // Check for button taps first, then send. If a tap was being waited for, look once more 25 s later.
+      for (let round = 0; round < 2; round++) {
+        if (round > 0) {
+          if (pollCalls <= 1 || liveCalls + pollCalls > 20) break;
+          await new Promise<void>((r) => setTimeout(r, 25_000));
+        }
+        try { pollCalls += await pollGates(db, env, Date.now(), log); } catch (e) { log.push(`poll error ${String(e).slice(0, 80)}`); }
+        try { liveCalls += await runLive(db, env, Date.now(), log); } catch (e) { log.push(`live error ${String(e).slice(0, 80)}`); }
+      }
       try { sent = await runDryRun(db, Date.now(), Math.max(10, 40 - liveCalls - pollCalls), log); } catch (e) { error = String(e).slice(0, 300); }
       try { await watchdog(db, Date.now(), log); } catch (e) { log.push(`watchdog error ${String(e).slice(0, 80)}`); }
       try { await tokenCheck(db, env, Date.now(), log); } catch (e) { log.push(`token check error ${String(e).slice(0, 80)}`); }

@@ -100,7 +100,7 @@ export function canSend(state: SendState, cfg: SafetyConfig, now: number): Decis
 
 export function recordSend(state: SendState, cfg: SafetyConfig, now: number, rand: () => number): SendState {
   const c = clampConfig(cfg);
-  const fresh = state.lastSentAt !== null && now - state.lastSentAt >= c.breakMin * MIN;
+  const fresh = state.lastSentAt === null || now - state.lastSentAt >= c.breakMin * MIN;
   return {
     sentAt: [...state.sentAt.filter((t) => t > now - DAY), now],
     lastSentAt: now,

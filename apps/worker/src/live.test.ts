@@ -86,6 +86,25 @@ describe('live sending', () => {
     expect(body).not.toContain('https://');
     expect(writes.some((w) => w.table === 'dm_gates' && w.data.status === 'waiting')).toBe(true);
   });
+  const busy = (db: Db): Db => ({ ...db, select: async <T,>(t: string, q: string) => {
+    if (t === 'queue_state') return [{ state: { nextAllowedAt: NOW + 30_000, runStart: NOW - 5_000 } }] as T[];
+    if (t === 'dm_jobs' && q.includes('status=eq.sent')) return [{ from_id: 'u1', reel_id: 'r1', sent_at: new Date(NOW - 5_000).toISOString(), stage: null }] as T[];
+    return db.select<T>(t, q);
+  } });
+  it('a person who tapped gets the link seconds after the last message, inside the long gap', async () => {
+    let body = '';
+    vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => { body = String(init.body); return new Response('{}', { status: 200 }); });
+    const { db } = await setup('gate', { stage: 'link', recipient_id: 'u1', comment_id: 'c1:link' });
+    await runLive(busy(db), env, NOW, []);
+    expect(body).toContain('"recipient":{"id":"u1"}');
+  });
+  it('a first message still waits for the full gap', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const { db } = await setup('gate');
+    await runLive(busy(db), env, NOW, []);
+    expect(f).not.toHaveBeenCalled();
+  });
   it('button flow: a link job goes to the person id, with the saved link', async () => {
     let body = '';
     vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => { body = String(init.body); return new Response('{}', { status: 200 }); });

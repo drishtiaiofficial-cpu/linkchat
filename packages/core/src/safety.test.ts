@@ -20,6 +20,12 @@ describe('gap', () => {
     expect(nextGapMs(DEFAULT_SAFETY, () => 0.5)).toBe(20_000);
     expect(nextGapMs(DEFAULT_SAFETY, () => 1)).toBe(25_000);
   });
+  it('a long quiet time starts a fresh run, so no false break', () => {
+    const old = { ...emptyState(), runStart: AFTERNOON - 3 * HOUR };
+    const st = recordSend(old, DEFAULT_SAFETY, AFTERNOON, half);
+    expect(st.runStart).toBe(AFTERNOON);
+    expect(canSend(st, DEFAULT_SAFETY, AFTERNOON + 25_000).ok).toBe(true);
+  });
   it('blocks a send that comes too early', () => {
     const st = recordSend(emptyState(), DEFAULT_SAFETY, AFTERNOON, half);
     expect(canSend(st, DEFAULT_SAFETY, AFTERNOON + 5_000)).toEqual({ ok: false, reason: 'gap', retryAt: AFTERNOON + 20_000 });

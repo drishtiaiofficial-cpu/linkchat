@@ -55,7 +55,7 @@ export async function getAccounts(token: string): Promise<{ id: string; username
 }
 
 export async function subscribeWebhooks(igId: string, token: string): Promise<boolean> {
-  const q = new URLSearchParams({ subscribed_fields: 'comments,messages', access_token: token });
+  const q = new URLSearchParams({ subscribed_fields: 'comments,messages,messaging_postbacks', access_token: token });
   return (await fetch(`${G}/${igId}/subscribed_apps?${q}`, { method: 'POST' })).ok;
 }
 
