@@ -132,18 +132,22 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
   if (!acc.ig_user_id) { log.push(`live ${tag} no ig id`); return; }
   let jobs = await db.select<Job>('dm_jobs', `account_id=eq.${id}&status=eq.queued&order=comment_at.asc&limit=200&select=id,comment_id,campaign_id,from_id,username,reel_id,comment_at,stage,recipient_id`);
   if (jobs.length === 0) return;
-  const recent = await db.select<{ status: string; error: string | null }>('dm_jobs', `account_id=eq.${id}&status=in.(sent,failed)&order=sent_at.desc.nullslast&limit=20&select=status,error`);
+  // The reads do not depend on each other: ask for all of them at once (one wait instead of six).
+  const [recent, [tokRow], hist, optout, campRows, [qs]] = await Promise.all([
+    db.select<{ status: string; error: string | null }>('dm_jobs', `account_id=eq.${id}&status=in.(sent,failed)&order=sent_at.desc.nullslast&limit=20&select=status,error`),
+    db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${id}&select=token_enc&limit=1`),
+    db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`),
+    db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`),
+    db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button,link_button,track_clicks,short_code`),
+    db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`),
+  ]);
   if (recent.filter((r) => r.status === 'failed' && r.error !== 'compose_failed' && r.error !== 'sending' && !commentOnlyError(r.error)).length >= 3) { await stop('3 failures in last 20'); return; }
-  const [tokRow] = await db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${id}&select=token_enc&limit=1`);
   if (!tokRow) { log.push(`live ${tag} no token`); return; }
   const token = await decryptToken(tokRow.token_enc, clean(env.TOKEN_KEY));
-  const hist = await db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`);
-  const optout = await db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`);
-  const camps = new Map((await db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button,link_button,track_clicks,short_code`)).map((c) => [c.id, c]));
+  const camps = new Map(campRows.map((c) => [c.id, c]));
   // A paused or removed automation sends nothing; its waiting jobs stay queued until it is resumed or they expire.
   jobs = jobs.filter((j) => { const st = camps.get(String(j.campaign_id))?.status; return st !== 'paused' && st !== 'archived'; });
   if (jobs.length === 0) return;
-  const [qs] = await db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`);
   const saved = qs?.state ?? {};
 
   const sentAt = hist.map((h) => Date.parse(h.sent_at)).reverse();
@@ -176,7 +180,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
     now += w;
     p = q.prepare(now);
   }
-  log.push(`live ${tag} jobs=${jobs.length} ${p.kind}${p.kind === 'wait' ? `:${p.reason}` : ''}`);
+  log.push(`live ${tag} jobs=${jobs.length} ${p.kind}${p.kind === 'wait' ? `:${p.reason}` : ''} +${Date.now() - now0}ms`);
   let stopWhy: string | null = null;
   if (p.kind === 'ready') {
     const row = byId.get(p.job.id)!;
@@ -212,8 +216,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
         res = out.res;
         via = `link_${out.via}`;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });
-      touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, now);
-      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(now), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(now), error: res.detail, ...(!isLink && camp.reply_comment && commentOnlyError(res.detail) ? { pub_status: 'pending' } : {}) });
+      touched = true; q.complete(p.job, res.ok ? { ok: true } : { ok: false, error: res.error }, Date.now());
+      await db.update('dm_jobs', `id=eq.${row.id}`, res.ok ? { status: 'sent', sent_at: iso(Date.now()), error: nudge ? 'follow_nudge' : null, ...(!isLink && camp.reply_comment ? { pub_status: 'pending' } : {}) } : { status: 'failed', sent_at: iso(Date.now()), error: res.detail, ...(!isLink && camp.reply_comment && commentOnlyError(res.detail) ? { pub_status: 'pending' } : {}) });
       if (res.ok && !nudge && r && r.ok && r.source === 'variant' && camp) await db.update('campaigns', `id=eq.${camp.id}`, { variant_seq: (camp.variant_seq ?? 0) + 1 });
       if (!isLink) await db.update('comments', `comment_id=eq.${enc(row.comment_id)}`, { status: res.ok ? 'sent' : 'failed' });
       if (!res.ok && !isLink && row.from_id && commentOnlyError(res.detail)) {
@@ -230,7 +234,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
         await db.update('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(origComment)}`, { status: 'waiting', replied_at: iso(now), tries: (gt?.tries ?? 0) + 1 });
       }
       if (!res.ok && STOP.has(res.error)) stopWhy = res.error;
-      log.push(res.ok ? `sent ${tag} ${isLink ? 'link' : useGate ? `gate:${via}` : 'direct'}` : `send failed ${tag} ${res.detail}`);
+      log.push(res.ok ? `sent ${tag} ${isLink ? 'link' : useGate ? `gate:${via}` : 'direct'} +${Date.now() - now0}ms` : `send failed ${tag} ${res.detail}`);
     }
   }
   const gone = q.all.filter((j) => j.status === 'expired' || j.status === 'skipped');

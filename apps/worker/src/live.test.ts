@@ -104,6 +104,17 @@ describe('live sending', () => {
     await runLive(busy(db), env, NOW, []);
     expect(body).toContain('"recipient":{"id":"u1"}');
   });
+  it('a link that is only 2 seconds early waits those seconds and goes in the same run', async () => {
+    let body = '';
+    vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => { body = String(init.body); return new Response('{}', { status: 200 }); });
+    const { db } = await setup('gate', { stage: 'link', recipient_id: 'u1', comment_id: 'c1:link' });
+    const early: Db = { ...busy(db), select: async <T,>(t: string, q: string) => {
+      if (t === 'dm_jobs' && q.includes('status=eq.sent')) return [{ from_id: 'u1', reel_id: 'r1', sent_at: new Date(NOW - 1_000).toISOString(), stage: null }] as T[];
+      return busy(db).select<T>(t, q);
+    } };
+    await runLive(early, env, NOW, []);
+    expect(body).toContain('"recipient":{"id":"u1"}');
+  });
   it('a first message still waits for the full gap', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
