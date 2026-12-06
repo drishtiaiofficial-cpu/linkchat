@@ -26,7 +26,16 @@ interface Ctx { waitUntil(p: Promise<unknown>): void }
 /** Sends right after a comment or a tap arrives, under the same queue rules and lease as the cron run. */
 function kick(env: Env, ctx?: Ctx): void {
   if (!ctx) return;
-  ctx.waitUntil(runLive(makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY)), env, Date.now(), []).then(() => undefined).catch((e: unknown) => console.log('instant run failed', String(e).slice(0, 200))));
+  const db = makeDb(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_KEY));
+  const log: string[] = [];
+  const t0 = Date.now();
+  // kick_debug shows what each instant run did: "started" without "done" means it was cut off.
+  const note = (stage: string) => db.insert('heartbeat', { name: 'kick_debug', at: new Date().toISOString(), info: { stage, start: new Date(t0).toISOString(), ms: Date.now() - t0, log: log.slice(0, 6) } }, { onConflict: 'name' });
+  ctx.waitUntil((async () => {
+    await note('started');
+    try { await runLive(db, env, Date.now(), log); } catch (e) { log.push(`error ${String(e).slice(0, 80)}`); console.log('instant run failed', String(e).slice(0, 200)); }
+    await note('done');
+  })().catch(() => undefined));
 }
 
 export async function handle(request: Request, env: Env, ctx?: Ctx): Promise<Response> {
