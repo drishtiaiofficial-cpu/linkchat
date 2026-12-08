@@ -138,3 +138,17 @@
   .cx-main .n-hero{margin-top:0}
 }
 #vSetDyn2{display:contents}
+
+/* ---- part 4: iPad polish (rail under bar, grid settings, zoom guards) ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body,button,a,.card,.n-dock button{touch-action:manipulation}
+input,select,textarea{font-size:16px}
+@media(min-width:900px){
+  .n-dock{top:var(--bh,96px)!important;padding-top:14px!important;z-index:19}
+  .n-ed .n-pv{top:calc(var(--bh,96px) + 12px)}
+  .cx-side{top:calc(var(--bh,96px) + 12px);max-height:calc(100dvh - var(--bh,96px) - 28px)}
+  #vSet:not([hidden]){display:grid!important;column-count:auto!important;grid-template-columns:1fr 1fr;gap:12px 16px;align-items:start}
+  #vSet .n-hero{grid-column:1/-1;column-span:none}
+  #vSet>.card{margin:0;break-inside:auto}
+  #vSet>.cx-wide{grid-column:1/-1}
+}
