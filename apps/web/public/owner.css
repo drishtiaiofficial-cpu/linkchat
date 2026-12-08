@@ -13,3 +13,4 @@
 .oc-h{margin:18px 2px 8px}
 .oc-sw{display:flex;align-items:center;gap:10px}
 #ocBody{padding-bottom:90px}
+.oc-add textarea{border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:inherit;width:100%;box-sizing:border-box;resize:vertical}

@@ -8,7 +8,8 @@
     "doctor": "node tools/doctor.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:web": "node --test apps/web/planlogic.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

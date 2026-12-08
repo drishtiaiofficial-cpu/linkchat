@@ -1,0 +1,83 @@
+/* Part 1: bell, plan label, plans and payment sheet. Uses the app's own colour variables. */
+.lcs{position:fixed;inset:0;z-index:80;display:none}
+.lcs.open{display:block}
+.lcs-scrim{position:absolute;inset:0;background:rgba(40,24,12,.45)}
+.lcs-box{position:absolute;left:0;right:0;bottom:0;max-height:88dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);overscroll-behavior:contain}
+.lcs-grab{width:44px;height:5px;border-radius:99px;background:var(--line);margin:8px auto 0;flex:none}
+.lcs-head{display:flex;align-items:center;gap:10px;padding:8px 16px 10px;flex:none}
+.lcs-head b{flex:1;font-family:Lora,'Noto Sans Devanagari',serif;font-size:19px}
+.lcs-head .lcs-link{border:0;background:none;color:var(--tan);font-weight:600;min-height:44px;padding:0 6px}
+.lcs-body{overflow:auto;padding:0 16px calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+@media (min-width:700px){.lcs-box{left:50%;right:auto;bottom:auto;top:6dvh;width:min(520px,92vw);transform:translateX(-50%);border-radius:22px;max-height:88dvh}}
+
+/* bell */
+#bellBtn{position:relative}
+#bellBtn .bdot{position:absolute;top:5px;right:5px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--tan);color:var(--tan-ink);font-size:10px;font-weight:700;line-height:16px;text-align:center;border:2px solid var(--card);box-sizing:content-box}
+#bellBtn .bdot.red{background:var(--red);color:#fff}
+.nt-item{display:grid;grid-template-columns:6px 1fr;gap:12px;padding:12px 12px 12px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%;color:inherit}
+.nt-item:last-child{border-bottom:0}
+.nt-bar{border-radius:99px;background:var(--line);margin:2px 0 2px 2px}
+.nt-item.good .nt-bar{background:var(--green)}.nt-item.warn .nt-bar{background:var(--amber)}.nt-item.bad .nt-bar{background:var(--red)}.nt-item.info .nt-bar{background:var(--info)}
+.nt-t{font-weight:600}.nt-item:not(.unread) .nt-t{font-weight:500;color:var(--muted)}
+.nt-b{color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.nt-m{color:var(--muted);font-size:12px;margin-top:4px}
+.nt-item.unread .nt-m:after{content:" · new";color:var(--tan);font-weight:600}
+.nt-empty{padding:30px 10px;text-align:center;color:var(--muted)}
+.nt-list{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:2px 12px}
+
+/* plan label next to the brand */
+.pl-chip{border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:600;min-height:28px;padding:0 10px;border-radius:99px;white-space:nowrap}
+.pl-chip.ok{color:var(--green)}.pl-chip.warn{color:var(--amber);border-color:currentColor}
+@media (max-width:420px){.pl-chip{display:none}}
+
+/* settings card */
+.pl-set{display:grid;gap:10px}
+.pl-set h3{font-size:16px}
+.pl-name{font-family:Lora,'Noto Sans Devanagari',serif;font-size:24px;font-weight:700}
+.pl-sub{color:var(--muted);font-size:14px}
+.pl-sub.warn{color:var(--amber);font-weight:600}
+.pl-pend{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:14px}
+
+/* buttons */
+.pl-btn{display:grid;place-items:center;width:100%;min-height:48px;border-radius:14px;border:0;background:var(--tan);color:var(--tan-ink);font:inherit;font-weight:600;padding:0 16px;text-decoration:none;cursor:pointer}
+.pl-btn.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.pl-btn[disabled]{opacity:.5;cursor:default}
+
+/* plan cards */
+.pl-now{background:var(--soft);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.pl-grid{display:grid;gap:12px}
+.pl-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:8px;box-shadow:var(--shadow)}
+.pl-card.is-now{border:2px solid var(--tan)}
+.pl-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pl-top b{font-family:Lora,'Noto Sans Devanagari',serif;font-size:20px}
+.pl-price{font-size:22px;font-weight:700}.pl-price small{font-size:13px;color:var(--muted);font-weight:500}
+.pl-tag{margin:0;color:var(--muted);font-size:14px}
+.pl-ul{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:6px}
+.pl-ul li{display:grid;grid-template-columns:20px 1fr;gap:6px;font-size:14px}
+.pl-ul li:before{content:"\2713";color:var(--green);font-weight:700}
+.pl-ul li.lim:before{content:"\2022";color:var(--muted)}
+.pl-badge{display:inline-block;font-size:12px;font-weight:700;color:var(--tan);background:var(--soft);border-radius:99px;padding:4px 10px;justify-self:start}
+.pl-faq{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.pl-faq b{display:block;margin-bottom:6px}
+.pl-faq ul{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--muted);font-size:14px}
+
+/* pay view */
+.pl-back{border:0;background:none;color:var(--tan);font-weight:600;min-height:44px;padding:0;text-align:left}
+.pl-amt{font-size:34px;font-weight:700;text-align:center;margin:2px 0}
+.pl-amt small{display:block;font-size:14px;color:var(--muted);font-weight:500}
+.pl-qr{width:min(240px,72vw);margin:12px auto;background:#fff;border-radius:16px;padding:10px;border:1px solid var(--line);line-height:0}
+.pl-qr svg{width:100%;height:auto;display:block}
+.pl-qrcap{text-align:center;color:var(--muted);font-size:13px;margin:-4px 0 12px}
+.pl-id{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:12px 0}
+.pl-id span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pl-id small{display:block;color:var(--muted)}
+.pl-id button{border:1px solid var(--line);background:var(--soft);border-radius:10px;min-height:40px;padding:0 12px;font-weight:600}
+.pl-step{font-weight:600;margin:18px 0 6px}
+.pl-in{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:20px;letter-spacing:.08em;padding:0 14px}
+.pl-help{color:var(--muted);font-size:13px;margin:6px 0 12px}
+.pl-msg{min-height:20px;font-size:14px;margin:8px 0}
+.pl-msg.bad{color:var(--red)}
+.pl-done{text-align:center;padding:24px 8px;display:grid;gap:10px}
+.pl-done h3{font-size:22px}
+.pl-done p{margin:0;color:var(--muted)}
+.pl-err{background:var(--soft);border-radius:14px;padding:12px;color:var(--muted)}
