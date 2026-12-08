@@ -19,7 +19,7 @@
 
   window.LC_settings = function (S, H) {
     var a = (S.accs || []).filter(function (x) { return x.id === S.id; })[0] || null, h = '', owner = H.role() === 'owner', live = a && a.mode === 'live';
-    h += '<div class="card n-s"><h3>Accounts</h3>' + (S.accs.length ? S.accs.map(function (x) {
+    h += '<div class="card n-s"><h3>Your accounts</h3>' + (S.accs.length ? S.accs.map(function (x) {
       return '<div class="cx-acc"><span class="cx-av" aria-hidden="true">' + esc(String(x.handle || '?').charAt(0).toUpperCase()) + '</span><div><b>@' + esc(x.handle) + '</b><small>' + (x.id === S.id ? 'Connected · using now' : 'Connected') + '</small></div>' + (x.id === S.id ? '' : '<button type="button" class="abtn alt n-sm" data-pickacc="' + esc(x.id) + '">Switch</button>') + '</div>';
     }).join('') : '<p class="n-sub">No account connected yet.</p>') + '<a class="abtn alt n-cta" href="/connect.html">Add another account</a></div>';
     if (a && owner) {
@@ -34,9 +34,8 @@
         '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></details></div>';
     }
     h += '<!--split-->';
-    h += '<div class="card n-s"><h3>Appearance</h3>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
-    if (owner) h += '<div class="card n-s"><h3>Writing help</h3>' + goRow('ai', 'AI keys<small>Optional. Your keys stay private.</small>') + '</div>';
-    h += '<div class="card n-s"><h3>Help and legal</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '<a class=\"cx-lrow\" href=\"/classic.html\"><span>Use the classic look</span><i aria-hidden=\"true\">&#8250;</i></a></div>';
+    h += '<div class="card n-s"><h3>Preferences</h3><div class="cx-pref"><b>Appearance</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + (owner ? goRow('ai', 'Writing help (AI keys)<small>Optional. Your keys stay private.</small>') : '') + '</div>';
+    h += '<div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '<a class=\"cx-lrow\" href=\"/classic.html\"><span>Use the classic look</span><i aria-hidden=\"true\">&#8250;</i></a></div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
     return h;
   };

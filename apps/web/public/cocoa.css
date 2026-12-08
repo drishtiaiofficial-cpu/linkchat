@@ -152,3 +152,15 @@ input,select,textarea{font-size:16px}
   #vSet>.card{margin:0;break-inside:auto}
   #vSet>.cx-wide{grid-column:1/-1}
 }
+
+/* ---- part 5: fixed top bar (no bounce), Back pill, calmer Settings ---- */
+html,body{overscroll-behavior-y:none}
+.n-bar{position:fixed!important;top:0;left:0;right:0;z-index:30;min-height:calc(58px + env(safe-area-inset-top));box-sizing:border-box}
+.shell{padding-top:var(--bh,calc(58px + env(safe-area-inset-top)))}
+.n-brand{min-height:32px;display:flex;align-items:center;gap:8px}
+.n-back{position:sticky;top:calc(var(--bh,58px) + 6px);z-index:15;display:inline-flex;align-items:center;min-height:40px;padding:0 14px 0 10px!important;margin:0 0 10px!important;border-radius:99px;background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:0 1px 6px rgba(60,35,10,.08)}
+#vSet .card.n-s>h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:10px}
+.cx-pref{padding:2px 0 10px}.cx-pref b{display:block}.cx-pref small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+#vSet .card.n-s .cx-lrow{border-top:1px solid var(--line)}
+#vSet .card.n-s .cx-pref+.seg,#vSet .card.n-s .cx-pref+*{margin-bottom:6px}
+@media(min-width:900px){.n-dock{top:var(--bh,96px)!important}}
