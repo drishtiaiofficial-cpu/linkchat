@@ -235,7 +235,7 @@ function render(){
   if(v==='people'){if(window.LC_people)window.LC_people(S,$('vLeads'),a);return}
   if(v==='ai'){if(window.LC_ai)window.LC_ai(S,$('vAi'),aiCall,a);return}
   if(v==='help'){if(window.LC_help&&vh)window.LC_help(S,vh);return}
-  if(v==='settings'){$('vSetDyn').innerHTML=setHtml();return}
+  if(v==='settings'){var sh=setHtml().split('<!--split-->');$('vSetDyn').innerHTML=sh[0];var d2=$('vSetDyn2');if(d2)d2.innerHTML=sh[1]||'';return}
   if(v==='edit'&&S.ed){$('view').innerHTML=editHtml();refresh();return}
   if(v==='posts'){$('view').innerHTML=postsHtml();return}
   if(!a||role()!=='owner'){$('view').innerHTML=a?'<div class="card n-empty"><h2>Owner only</h2><p>Only the owner can set up automations.</p></div>':emptyConnect();return}

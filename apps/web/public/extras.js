@@ -14,6 +14,7 @@
   }
   function row(title, sub, right) { return '<div class="cx-row"><div><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (right || '') + '</div>'; }
   function link(href, text) { return '<a class="cx-lrow" href="' + esc(href) + '" target="_blank" rel="noopener"><span>' + text + '</span><i aria-hidden="true">&#8250;</i></a>'; }
+  function legal(href, text) { return '<a class="cx-lrow" href="' + esc(href) + '" data-legal="' + esc(text) + '"><span>' + esc(text) + '</span><i aria-hidden="true">&#8250;</i></a>'; }
   function goRow(go, text) { return '<button type="button" class="cx-lrow" data-go="' + go + '"><span>' + text + '</span><i aria-hidden="true">&#8250;</i></button>'; }
 
   window.LC_settings = function (S, H) {
@@ -32,11 +33,11 @@
         H.fld('Messages per person per post per day', '<input data-a="person_daily_max" inputmode="numeric" value="' + esc(a.person_daily_max == null ? '' : a.person_daily_max) + '" placeholder="3">', '1 to 3.', 'person_daily_max') +
         '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></details></div>';
     }
+    h += '<!--split-->';
     h += '<div class="card n-s"><h3>Appearance</h3>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Writing help</h3>' + goRow('ai', 'AI keys<small>Optional. Your keys stay private.</small>') + '</div>';
-    h += '<div class="card n-s"><h3>Help and legal</h3>' + goRow('help', 'Help and contact') + link(BOT + '/privacy', 'Privacy policy') + link(BOT + '/terms', 'Terms of service') + link(BOT + '/data-deletion', 'Delete my data') + '</div>';
+    h += '<div class="card n-s"><h3>Help and legal</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '<a class=\"cx-lrow\" href=\"/classic.html\"><span>Use the classic look</span><i aria-hidden=\"true\">&#8250;</i></a></div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
-    h += '<p class="cx-ver">LinkChat · <a class="n-link" href="/classic.html">Use the classic look</a></p>';
     return h;
   };
 
@@ -58,7 +59,7 @@
     var h = '<button type="button" class="n-back" data-go="settings">&#8249; Settings</button><div class="n-hero"><h1>Help and contact</h1></div>';
     h += '<div class="card n-s"><h3>How it works</h3>' + FAQ.map(function (q) { return '<details class="cx-q"><summary>' + esc(q[0]) + '</summary><p>' + esc(q[1]) + '</p></details>'; }).join('') + '</div>';
     h += '<div class="card n-s" id="hlpContact"><h3>Talk to us</h3><p class="n-sub">Loading...</p></div>';
-    h += '<div class="card n-s"><h3>Legal</h3>' + link(BOT + '/privacy', 'Privacy policy') + link(BOT + '/terms', 'Terms of service') + link(BOT + '/data-deletion', 'Delete my data') + '</div>';
+    h += '<div class="card n-s"><h3>Legal</h3>' + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
     el.innerHTML = h;
     var sb = window.LC_SB, box = el.querySelector('#hlpContact');
     sb.from('app_settings').select('value').eq('key', 'contact').maybeSingle().then(function (r) {
@@ -88,4 +89,25 @@
     S.ob = Math.max(0, Math.min(2, (S.ob || 0) + (+b.getAttribute('data-ob'))));
     if (window.LC_render) window.LC_render();
   });
+
+  /* Privacy, Terms and Delete my data open inside the app, with a Back button. */
+  function openLegal(url, title) {
+    var o = document.getElementById('lgView'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'lgView'; o.className = 'cx-lv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', title);
+    o.innerHTML = '<div class="cx-lvb"><button type="button" class="cx-lvx" data-lvx>&#8249; Back</button><b>' + esc(title) + '</b><a class="n-link" href="' + esc(url) + '" target="_blank" rel="noopener">Open in browser</a></div><iframe src="' + esc(url) + '" title="' + esc(title) + '"></iframe>';
+    document.body.appendChild(o);
+    try { history.pushState({ lcv: 1 }, ''); } catch (err) { /* private mode */ }
+  }
+  function closeLegal(fromPop) {
+    var o = document.getElementById('lgView'); if (!o) return;
+    o.remove();
+    if (!fromPop) { try { if (history.state && history.state.lcv) history.back(); } catch (err) { /* ignore */ } }
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-legal]');
+    if (a) { e.preventDefault(); openLegal(a.getAttribute('href'), a.getAttribute('data-legal')); return; }
+    if (e.target.closest && e.target.closest('[data-lvx]')) closeLegal(false);
+  });
+  window.addEventListener('popstate', function () { closeLegal(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLegal(false); });
 })();

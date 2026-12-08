@@ -99,3 +99,42 @@
 .cx-ob .abtn{width:100%;max-width:320px}
 
 #vSet .n-hero,#vHelp .n-hero,#vLeads .n-hero{margin-bottom:12px}
+
+/* ---- part 3: top bar, login card, iPad and laptop layout, in-app legal pages ---- */
+#nAcc{display:none!important}
+.n-bar{padding-top:calc(16px + env(safe-area-inset-top))}
+.cx-hide{display:none!important}
+#acOutAll{margin:8px auto 0;display:block;font-size:14px}
+.cx-two{display:block}
+.cx-lv{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+.cx-lvb{display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
+.cx-lvb b{flex:1;text-align:center}
+.cx-lvx{border:0;background:none;color:var(--tan);font-weight:700;font-size:17px;min-height:44px;padding:0 6px}
+.cx-lv iframe{flex:1;width:100%;border:0;background:#fff}
+.cx-reel.sel{border-color:var(--tan);background:var(--soft)}
+@media(min-width:700px){
+  .n-main{max-width:700px;margin-left:auto;margin-right:auto}
+  .n-ed{grid-template-columns:1fr!important}
+  .n-toast{bottom:92px}
+}
+@media(min-width:900px){
+  .n-dock{display:flex!important;flex-direction:column;justify-content:flex-start;gap:6px;top:0;bottom:0;right:auto;left:0;width:96px;padding:80px 8px 12px max(8px,env(safe-area-inset-left));border-top:0;border-right:1px solid var(--line);z-index:19}
+  .n-dock button{width:100%;min-height:64px}
+  .n-main{max-width:1280px;padding-left:120px;padding-right:max(24px,env(safe-area-inset-right));padding-bottom:40px;margin:0 auto}
+  .n-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+  .n-toast{bottom:28px}
+  .n-ed{grid-template-columns:1fr 320px!important}
+  .n-ed .n-pv{position:sticky;top:76px}
+}
+@media(min-width:900px){
+  .cx-two{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}
+  .cx-two>*{margin-bottom:0}
+  #vSet:not([hidden]){display:block;column-count:2;column-gap:16px}
+  #vSet .n-hero{column-span:all}
+  #vSetDyn,#vSetDyn2{display:contents}
+  #vSet .card{break-inside:avoid}
+  .cx-split{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:22px;align-items:start}
+  .cx-side{position:sticky;top:76px;max-height:calc(100dvh - 96px);overflow:auto;padding-right:2px}
+  .cx-main .n-hero{margin-top:0}
+}
+#vSetDyn2{display:contents}

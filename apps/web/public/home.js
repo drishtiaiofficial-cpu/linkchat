@@ -32,15 +32,16 @@
         check(steps[2], 'Turn on Send DMs for real', '<button type="button" class="n-link" data-mode>Turn on</button>') + '</ul></div>';
     }
     h += '<div class="cx-sec"><b>Last 7 days</b></div><div class="cx-tiles">' + tile(dms, a.mode === 'live' ? 'DMs sent' : 'DMs ready') + tile(d.clicks, 'Link clicks') + tile(t.total, 'Comments') + tile(t.blocked, 'Not delivered') + '</div>';
-    h += chart(days);
+    var two = chart(days);
     var top = L.byReel(first, sp.link).filter(function (r) { return r.id; })[0];
     if (top && top.t.total) {
       var nm = (S.camps.filter(function (c) { return c.media_id === top.id; })[0] || {}).name || ((S.media || []).filter(function (m) { return m.id === top.id; })[0] || {}).caption || 'Post ' + String(top.id).slice(-6);
       nm = String(nm).slice(0, 40);
-      h += '<div class="card cx-week"><b>This week</b><p>Your post “' + esc(nm) + '” got the most comments (' + top.t.total + '). ' + (top.t.sent + top.t.ready) + ' people ' + (a.mode === 'live' ? 'received' : 'are ready to receive') + ' the DM' + (top.t.blocked ? ' and ' + top.t.blocked + (top.t.blocked === 1 ? ' was' : ' were') + ' blocked by Instagram.' : '.') + '</p>' + (top.t.blocked ? '<button type="button" class="n-link" data-peek="' + esc(top.id) + '|blocked">See who was blocked</button>' : '<button type="button" class="n-link" data-peek="' + esc(top.id) + '|all">See who commented</button>') + '</div>';
+      two += '<div class="card cx-week"><b>This week</b><p>Your post “' + esc(nm) + '” got the most comments (' + top.t.total + '). ' + (top.t.sent + top.t.ready) + ' people ' + (a.mode === 'live' ? 'received' : 'are ready to receive') + ' the DM' + (top.t.blocked ? ' and ' + top.t.blocked + (top.t.blocked === 1 ? ' was' : ' were') + ' blocked by Instagram.' : '.') + '</p>' + (top.t.blocked ? '<button type="button" class="n-link" data-peek="' + esc(top.id) + '|blocked">See who was blocked</button>' : '<button type="button" class="n-link" data-peek="' + esc(top.id) + '|all">See who commented</button>') + '</div>';
     } else if (steps[1] && !first.length) {
-      h += '<div class="card cx-week"><b>Waiting for comments</b><p>When someone comments your word, they show up here.</p></div>';
+      two += '<div class="card cx-week"><b>Waiting for comments</b><p>When someone comments your word, they show up here.</p></div>';
     }
+    h += '<div class="cx-two">' + two + '</div>';
     el.innerHTML = h;
   }
   window.LC_home = function (S, el, a, H) {
