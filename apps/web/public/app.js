@@ -3,7 +3,7 @@
 var $=function(i){return document.getElementById(i)};
 var BOT='https://linkchat-bot.drishtiai-official.workers.dev';
 var URLISH=/https?:|www\.|\w\.(com|in|me|io|link|app|co)\b/i;
-var S={view:'home',accs:[],id:null,camps:[],media:null,mediaErr:'',stats:{},ed:null,mySeq:0};
+var S={view:'home',accs:[],id:null,camps:[],media:null,mediaErr:'',stats:{},ed:null,mySeq:0,filter:'all',pp:null,ob:0};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function emo(t){return (String(t).match(/\p{Extended_Pictographic}/gu)||[]).length}
 function words(t){return String(t).trim().split(/\s+/).filter(Boolean).length}
@@ -12,8 +12,8 @@ function arr(v){return Array.isArray(v)?v:[]}
 function role(){return document.body.dataset.role||''}
 function https(u){try{return new URL(u).protocol==='https:'&&!/\s/.test(u)}catch(e){return false}}
 function okCustom(t){return t.length<=400&&words(t)<=45&&emo(t)<=3&&!URLISH.test(t)}
-function defGate(follow,h,name){return 'Hey '+name+'! 🎉 Thanks for commenting! Tap the button below and your link is on its way 🚀'}
-function defNudge(h){return 'Hold on! 👀 I can\'t see you following @'+h+' yet. Tap Visit Profile, hit Follow, then press the button again 💪'}
+function defGate(follow,h,name){return 'Hey '+name+', thanks for stopping by! 😊 Tap below and I\'ll send the link right away.'}
+function defNudge(h){return 'Oops! Looks like you haven\'t followed @'+h+' yet 👀 Please visit the profile, hit Follow, then tap the button.'}
 function numOrNull(v,lo,hi,name){v=String(v).trim();if(v==='')return null;var n=Number(v);if(!isFinite(n)||n%1!==0||n<lo||n>hi)throw new Error(name+': '+lo+' to '+hi+' (or leave empty)');return n}
 function acc(){return S.accs.find(function(a){return a.id===S.id})||null}
 function live(c){return c.status!=='archived'}
@@ -47,8 +47,8 @@ async function loadData(){
   var c=await sb.from('campaigns').select('*').eq('account_id',a.id);
   if(my!==S.mySeq)return;
   S.camps=(c.data||[]).filter(live);render();
-  sb.from('dm_jobs').select('campaign_id,status,pub_status,comment_at').eq('account_id',a.id).limit(5000).then(function(r){
-    if(my!==S.mySeq)return;var m={},t0=new Date();t0.setHours(0,0,0,0);t0=t0.getTime();(r.data||[]).forEach(function(x){if(!x.campaign_id)return;var q=m[x.campaign_id]||(m[x.campaign_id]={today:0,dm:0,pub:0});if(x.comment_at&&Date.parse(x.comment_at)>=t0)q.today++;if(x.status==='sent'||x.status==='dry_run')q.dm++;if(x.pub_status==='sent')q.pub++});S.stats=m;render();sb.from('link_clicks').select('campaign_id').eq('account_id',a.id).limit(5000).then(function(r2){if(my!==S.mySeq||!r2.data)return;r2.data.forEach(function(x){var q=m[x.campaign_id]||(m[x.campaign_id]={today:0,dm:0,pub:0});q.clicks=(q.clicks||0)+1});render()})});
+  sb.from('dm_jobs').select('comment_id,campaign_id,status,pub_status,comment_at').eq('account_id',a.id).limit(5000).then(function(r){
+    if(my!==S.mySeq)return;var m={},t0=new Date();t0.setHours(0,0,0,0);t0=t0.getTime();(r.data||[]).forEach(function(x){if(!x.campaign_id)return;var q=m[x.campaign_id]||(m[x.campaign_id]={today:0,dm:0,pub:0,total:0});if(String(x.comment_id).indexOf(':link')<0){q.total++;if(x.comment_at&&Date.parse(x.comment_at)>=t0)q.today++}if(x.status==='sent'||x.status==='dry_run')q.dm++;if(x.pub_status==='sent')q.pub++});S.stats=m;render();sb.from('link_clicks').select('campaign_id').eq('account_id',a.id).limit(5000).then(function(r2){if(my!==S.mySeq||!r2.data)return;r2.data.forEach(function(x){var q=m[x.campaign_id]||(m[x.campaign_id]={today:0,dm:0,pub:0,total:0});q.clicks=(q.clicks||0)+1});render()})});
   var m=a.ig_user_id?await fetchMedia(a.id):{ok:false,detail:'not connected'};
   if(my!==S.mySeq)return;
   if(m&&m.ok)S.media=m.items;else{S.media=[];S.mediaErr=(m&&(m.detail||m.error))||'error'}
@@ -59,26 +59,35 @@ async function loadData(){
 function stateOf(c){return c?(c.status==='active'?'run':'pause'):'none'}
 function badge(c){var s=stateOf(c);return s==='run'?'<span class="n-b run">Running</span>':s==='pause'?'<span class="n-b pause">Paused</span>':''}
 function campFor(mid){return S.camps.find(function(c){return (c.media_id||null)===mid})||null}
-function dms(c){var q=c&&S.stats[c.id],a=acc();return q?'<small>'+q.today+' comments today · '+q.dm+' DMs'+(a&&a.mode!=='live'?' (practice)':'')+' · '+q.pub+' replies'+(q.clicks?' · '+q.clicks+' clicks':'')+'</small>':''}
+function dms(c){var q=c&&S.stats[c.id];if(!q)return c?'<small>No comments yet</small>':'';return '<small>'+q.total+' comments · '+q.dm+' DMs'+(q.clicks?' · '+q.clicks+' clicks':'')+'</small>'}
 
-function homeHtml(){
+function filt(c){var f=S.filter;return f==='all'||(f==='run'&&c&&c.status==='active')||(f==='pause'&&c&&c.status!=='active')||(f==='none'&&!c)}
+function postsHtml(){
   var a=acc(),h='';
-  if(!a)return '<div class="card n-empty"><img src="/icon-192.png" alt="" width="64" height="64"><h2>Connect your Instagram</h2><p>Sign in with Instagram once. Then pick any post or reel and decide what people get when they comment.</p><a class="abtn n-cta" href="/connect.html">Connect Instagram</a></div>';
+  if(!a)return emptyConnect();
   if(role()!=='owner')return '<div class="card n-empty"><h2>Owner only</h2><p>Only the owner can set up automations.</p></div>';
-  h+='<div class="n-hero"><h1>Your posts</h1><p>Pick a post or reel, add your word and link. That is all.</p></div>';
-  if(a.mode!=='live')h+='<div class="n-note">Practice mode: nothing is actually sent yet. <button type="button" class="n-link" data-go="settings">Turn on Live</button> when you are ready.</div>';
+  h+='<div class="n-hero"><h1>Posts</h1><p>Pick a post or reel, add your word and link. That is all.</p></div>';
+  h+=modeBanner(a);
+  h+='<div class="cx-chips" role="tablist" aria-label="Filter posts">'+[['all','All'],['run','Running'],['pause','Paused'],['none','Not set up']].map(function(x){return '<button type="button" class="cx-chip" role="tab" data-filter="'+x[0]+'" aria-selected="'+(S.filter===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
   var all=campFor(null);
-  h+='<button type="button" class="card n-all" data-open="">'+'<div><b>Every post and reel</b><small>One automation for all your content</small></div>'+(all?badge(all)+dms(all):'<span class="n-b none">Set up</span>')+'</button>';
+  if(filt(all))h+='<button type="button" class="card n-all" data-open=""><div><b>Every post and reel</b><small>One automation for all your content</small></div>'+(all?badge(all):'<span class="n-b none">Set up</span>')+'</button>';
   if(S.media===null)h+='<p class="n-sub">Loading your posts...</p>';
   else{
     if(S.mediaErr)h+='<div class="n-note">Could not load your posts ('+esc(S.mediaErr)+'). Your automations are below.</div>';
-    h+='<div class="n-grid">'+S.media.map(function(m){var c=campFor(m.id);
-      return '<button type="button" class="n-post" data-open="'+esc(m.id)+'">'+(m.thumb?'<img src="'+esc(m.thumb)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span class="n-ph">'+esc(m.kind)+'</span>')+badge(c)+'<span class="n-pm"><b>'+esc(m.kind)+'</b> <small>'+esc(String(m.at).slice(0,10))+'</small></span><span class="n-cap">'+esc(m.caption||'No caption')+'</span>'+dms(c)+'</button>'}).join('')+'</div>';
+    var list=S.media.filter(function(m){return filt(campFor(m.id))});
+    if(!list.length&&S.media.length)h+='<p class="n-sub">Nothing here with this filter.</p>';
+    h+='<div class="n-grid">'+list.map(function(m){var c=campFor(m.id);
+      return '<button type="button" class="n-post" data-open="'+esc(m.id)+'">'+(m.thumb?'<img src="'+esc(m.thumb)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span class="n-ph">'+esc(m.kind)+'</span>')+badge(c)+'<span class="n-pm"><b>'+esc(m.kind)+'</b> <small>'+esc(String(m.at).slice(0,10))+'</small></span><span class="n-cap">'+esc(m.caption||'No caption')+'</span>'+(c?dms(c):'<small class="cx-mut">No automation yet</small>')+'</button>'}).join('')+'</div>';
   }
   var ids={};(S.media||[]).forEach(function(m){ids[m.id]=1});
-  var other=S.camps.filter(function(c){return c.media_id&&!ids[c.media_id]});
-  if(other.length){h+='<h3 class="n-h">Other automations</h3>'+other.map(function(c){return '<button type="button" class="card n-all" data-open="'+esc(c.media_id)+'"><div><b>'+esc(arr(c.keywords).join(', ')||'Any comment')+'</b><small>Older post '+esc(String(c.media_id).slice(-6))+'</small></div>'+badge(c)+dms(c)+'</button>'}).join('')}
+  var other=S.camps.filter(function(c){return c.media_id&&!ids[c.media_id]&&filt(c)});
+  if(other.length){h+='<h3 class="n-h">Other automations</h3>'+other.map(function(c){return '<button type="button" class="card n-all" data-open="'+esc(c.media_id)+'"><div><b>'+esc(arr(c.keywords).join(', ')||'Any comment')+'</b><small>Older post '+esc(String(c.media_id).slice(-6))+'</small></div>'+badge(c)+'</button>'}).join('')}
   return h;
+}
+function emptyConnect(){return window.LC_onboard?window.LC_onboard(S):'<div class="card n-empty"><h2>Connect your Instagram</h2><a class="abtn n-cta" href="/connect.html">Connect Instagram</a></div>'}
+function modeBanner(a){
+  if(!a||a.mode==='live')return '';
+  return '<div class="cx-ban" role="status"><div><b>Send DMs for real is OFF</b><small>DMs are only prepared right now, not sent.</small></div><button type="button" class="abtn n-sm" data-mode>Turn on</button></div>';
 }
 
 /* editor */
@@ -90,7 +99,7 @@ function clearDraft(){try{localStorage.removeItem(dkey())}catch(e){}}
 function loadDraft(){try{var d=JSON.parse(localStorage.getItem(dkey())||'null');if(!d)return;Array.prototype.forEach.call($('nEd').querySelectorAll('[data-f]'),function(e){var k=e.getAttribute('data-f');if(!(k in d))return;if(e.type==='checkbox')e.checked=!!d[k];else e.value=d[k]})}catch(e){}}
 function openEditor(mid){
   var c=campFor(mid||null),m=mid?(S.media||[]).find(function(x){return x.id===mid})||null:null;
-  S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
+  S.from=S.view==='edit'?S.from:S.view;S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
 }
 function editHtml(){
   var E=S.ed,c=E.camp||{keywords:[],link_url:'',flow:'gate',require_follow:false,variants:['Here you go! {link}','Hey {name}, here is your link {link}','All yours 😊 {link}'],reply_comment:false,reply_variants:[],status:'draft'};
@@ -108,7 +117,7 @@ function editHtml(){
   fld('Button text','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+
   sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks)+sw('require_follow','Ask them to follow first',!!c.require_follow)+
   '<div class="auFol"'+(c.require_follow?'':' hidden')+'>'+fld('Follow reminder','<textarea data-f="nudge_text" rows="3" maxlength="400" placeholder="Leave empty for the default reminder">'+esc(c.nudge_text||'')+'</textarea>','Sent when they tap without following. Use {handle} for your @handle.','nudge_text')+fld('Profile button text','<input data-f="profile_button" maxlength="20" value="'+esc(c.profile_button||'')+'" placeholder="Leave empty for the default">','Up to 20 characters. No links.','profile_button')+fld('Follow check button text','<input data-f="follow_ok_button" maxlength="20" value="'+esc(c.follow_ok_button||'')+'" placeholder="Leave empty for the default">','Shown under the reminder. Up to 20 characters.','follow_ok_button')+'</div></div>'+
-  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button><select data-ailang aria-label="AI language"><option value="en">English</option><option value="hinglish">Hinglish</option></select><button type="button" class="abtn alt" data-ai>Write with AI</button><p class="n-sub" data-aimsg role="status"></p>'+fld('Link button text','<input data-f="link_button" maxlength="20" value="'+esc(c.link_button||'')+'" placeholder="Open link">','The button under the link message. Up to 20 characters, no links. Example: Get the guide','link_button')+
+  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button><select data-ailang aria-label="AI language"><option value="en">English</option><option value="hinglish">Hinglish</option></select><button type="button" class="abtn alt" data-ai>Write with AI</button><p class="n-sub" data-aimsg role="status"></p>'+
   sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
   '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>'+
   '</div></details>'+
@@ -155,7 +164,7 @@ function collect(status){
   var link=String(v.link_url).trim();if(!https(link))throw new Error('The link must start with https://');
   var vs=lines(v.variants,5);if(!vs.length)throw new Error('Add at least one link message');
   return {media_id:S.ed.mid,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
-    require_follow:!!v.require_follow,track_clicks:!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,link_button:String(v.link_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:status,
+    require_follow:!!v.require_follow,track_clicks:!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:status,
     name:((S.ed.media&&S.ed.media.caption?String(S.ed.media.caption).trim().slice(0,40):'')||(S.ed.mid?'Post '+String(S.ed.mid).slice(-6):'Every post and reel'))};
 }
 async function save(){
@@ -168,42 +177,25 @@ async function save(){
   if(r.error){msg(nice(r.error),true);return}
   if(!r.data||!r.data.length){msg('Not saved (no permission).',true);return}
   var row=r.data[0];S.camps=S.camps.filter(function(c){return c.id!==row.id}).concat([row]);
-  clearDraft();toast(a.mode==='live'?'Automation is running':'Saved. Practice mode is on, so nothing is sent yet.');
-  S.view='home';render();
+  clearDraft();toast(a.mode==='live'?'Automation is running':'Saved. Send DMs for real is OFF, so DMs are only prepared.');
+  S.view='posts';render();
 }
 async function toggle(){
   var sb=window.LC_SB,c=S.ed.camp,to=c.status==='active'?'paused':'active';
   var r=await sb.from('campaigns').update({status:to}).eq('id',c.id).select('*');
   if(r.error||!r.data||!r.data.length){msg(r.error?nice(r.error):'Not changed.',true);return}
   S.camps=S.camps.map(function(x){return x.id===c.id?r.data[0]:x});
-  clearDraft();toast(to==='active'?'Resumed':'Paused. Nothing will be sent for this automation.');S.view='home';render();
+  clearDraft();toast(to==='active'?'Resumed':'Paused. Nothing will be sent for this automation.');S.view='posts';render();
 }
 async function remove(){
   if(!confirm('Remove this automation? It stops immediately.'))return;
   var sb=window.LC_SB,c=S.ed.camp,r=await sb.from('campaigns').update({status:'archived'}).eq('id',c.id).select('id');
   if(r.error||!r.data||!r.data.length){msg(r.error?nice(r.error):'Not removed.',true);return}
-  S.camps=S.camps.filter(function(x){return x.id!==c.id});clearDraft();toast('Removed');S.view='home';render();
+  S.camps=S.camps.filter(function(x){return x.id!==c.id});clearDraft();toast('Removed');S.view='posts';render();
 }
 
 /* settings */
-function setHtml(){
-  var a=acc(),h='';
-  h+='<div class="card n-s"><h3>Instagram accounts</h3>'+(S.accs.length?S.accs.map(function(x){return '<div class="n-row"><div><b>@'+esc(x.handle)+'</b><small>'+(x.mode==='live'?'Live':'Practice mode')+'</small></div>'+(x.id===S.id?'<span class="n-b run">Selected</span>':'<button type="button" class="abtn alt n-sm" data-pickacc="'+esc(x.id)+'">Select</button>')+'</div>'}).join(''):'<p class="n-sub">No account connected yet.</p>')+'<a class="abtn alt n-cta" href="/connect.html">+ Connect an Instagram account</a></div>';
-  if(a&&role()==='owner'){
-    var lv=a.mode==='live';
-    h+='<div class="card n-s" id="nLim"><h3>@'+esc(a.handle)+'</h3><div class="n-row"><div><b>'+(lv?'Live: real messages are sent':'Practice mode: nothing is sent')+'</b><small>'+(lv?'Safety limits and warm-up always apply.':'Turn on Live when you are ready.')+'</small></div><button type="button" class="abtn n-sm'+(lv?' alt':'')+'" data-mode>'+(lv?'Go back to practice':'Go Live')+'</button></div>'+
-    '<div class="auForm" style="margin-top:14px">'+
-    fld('Seconds between messages','<input data-a="gap_seconds" inputmode="numeric" value="'+esc(a.gap_seconds||20)+'">','Default 20. Never below 15. Slower is safer.','gap')+
-    fld('Daily message limit','<input data-a="daily_cap" inputmode="numeric" value="'+esc(a.daily_cap==null?'':a.daily_cap)+'" placeholder="Automatic (warm-up)">','Can only lower the automatic warm-up limit.','daily_cap')+
-    fld('Seconds before the link after a tap','<input data-a="link_gap_seconds" inputmode="numeric" value="'+esc(a.link_gap_seconds==null?'':a.link_gap_seconds)+'" placeholder="15">','15 to 3600.','link_gap_seconds')+
-    fld('Seconds between public replies','<input data-a="pub_gap_seconds" inputmode="numeric" value="'+esc(a.pub_gap_seconds==null?'':a.pub_gap_seconds)+'" placeholder="60">','60 or more.','pub_gap_seconds')+
-    fld('Messages per person per post per day','<input data-a="person_daily_max" inputmode="numeric" value="'+esc(a.person_daily_max==null?'':a.person_daily_max)+'" placeholder="3">','1 to 3.','person_daily_max')+
-    '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></div>';
-  }
-  if(role()==='owner')h+='<div class="card n-s"><h3>AI keys</h3><p class="n-sub">Optional. Add your own keys so AI can write your messages.</p><button type="button" class="abtn alt n-cta" data-go="ai">Manage AI keys</button></div>';
-  if(role()==='owner')h+='<div class="card n-s"><h3>Owner Console</h3><p class="n-sub">Team, access requests, alerts and activity log.</p><a class="abtn alt n-cta" href="/owner.html">Open Owner Console</a></div>';
-  return h;
-}
+function setHtml(){return window.LC_settings?window.LC_settings(S,{esc:esc,role:role,fld:fld}):''}
 async function saveLimits(){
   var sb=window.LC_SB,a=acc(),box=$('nLim'),m=box.querySelector('[data-lmsg]');
   function g(k){return box.querySelector('[data-a="'+k+'"]').value}
@@ -223,26 +215,35 @@ async function saveLimits(){
 }
 async function toggleMode(){
   var sb=window.LC_SB,a=acc(),lv=a.mode==='live';
-  if(!lv&&!confirm('Go Live? Real messages will be sent to real people, under the safety limits (warm-up, gaps, daily limit). Continue?'))return;
+  if(!lv&&!confirm('Turn on Send DMs for real? Real messages will go to real people, under the safety limits (warm-up, gaps, daily limit). Continue?'))return;
   var p=lv?{mode:'dry_run'}:{mode:'live',live_since:a.live_since||new Date().toISOString()};
   var r=await sb.from('accounts').update(p).eq('id',a.id).select('id');
   if(r.error||!r.data||!r.data.length){toast(r.error?nice(r.error):'Not changed.',true);return}
-  Object.assign(a,p);toast(lv?'Back to practice mode':'You are Live');render();
+  Object.assign(a,p);toast(lv?'Send DMs for real is OFF. DMs are only prepared.':'Send DMs for real is ON');render();
 }
 
 /* shell */
+var TABS={home:'home',posts:'posts',edit:'posts',people:'people',leads:'people',settings:'settings',ai:'settings',help:'settings'};
 function render(){
   var v=S.view,a=acc();
-  $('vSet').hidden=v!=='settings';$('view').hidden=(v==='settings'||v==='leads'||v==='ai');if($('vLeads'))$('vLeads').hidden=v!=='leads';if($('vAi'))$('vAi').hidden=v!=='ai';
-  Array.prototype.forEach.call(document.querySelectorAll('.n-dock button'),function(b){b.setAttribute('aria-current',String(b.getAttribute('data-go')===(v==='settings'?'settings':v==='leads'?'leads':'home')))});
+  if(v==='leads')v='people';
+  var vh=$('vHelp');
+  $('vSet').hidden=v!=='settings';$('view').hidden=(v==='settings'||v==='people'||v==='ai'||v==='help');
+  if($('vLeads'))$('vLeads').hidden=v!=='people';if($('vAi'))$('vAi').hidden=v!=='ai';if(vh)vh.hidden=v!=='help';
+  Array.prototype.forEach.call(document.querySelectorAll('.n-dock button'),function(b){b.setAttribute('aria-current',String(b.getAttribute('data-go')===TABS[v]))});
   $('nAcc').textContent=a?'@'+a.handle:'Connect';
-  if(v==='leads'){if(window.LC_leads)window.LC_leads(S,$('vLeads'),a);return}
+  if(v==='people'){if(window.LC_people)window.LC_people(S,$('vLeads'),a);return}
   if(v==='ai'){if(window.LC_ai)window.LC_ai(S,$('vAi'),aiCall,a);return}
+  if(v==='help'){if(window.LC_help&&vh)window.LC_help(S,vh);return}
   if(v==='settings'){$('vSetDyn').innerHTML=setHtml();return}
   if(v==='edit'&&S.ed){$('view').innerHTML=editHtml();refresh();return}
-  $('view').innerHTML=homeHtml();
+  if(v==='posts'){$('view').innerHTML=postsHtml();return}
+  if(!a||role()!=='owner'){$('view').innerHTML=a?'<div class="card n-empty"><h2>Owner only</h2><p>Only the owner can set up automations.</p></div>':emptyConnect();return}
+  if(window.LC_home)window.LC_home(S,$('view'),a,{go:go,esc:esc,modeBanner:modeBanner,campFor:campFor});
 }
-function chooseAcc(id){S.id=id;try{localStorage.setItem('lc_active',id)}catch(e){}S.view='home';loadData()}
+function go(v,x){S.view=v;if(x)S.pp=x;render();window.scrollTo(0,0)}
+window.LC_go=go;window.LC_S=S;window.LC_render=function(){render()};
+function chooseAcc(id){S.id=id;try{localStorage.setItem('lc_active',id)}catch(e){}S.view='home';S.home=null;loadData()}
 function accDialog(){
   var d=document.createElement('dialog');d.className='auDlg';
   d.innerHTML='<div class="auDh"><b>Instagram accounts</b><button type="button" class="n-link" data-x>Close</button></div>'+S.accs.map(function(x){return '<button type="button" class="n-acc" data-id="'+esc(x.id)+'" aria-pressed="'+(x.id===S.id)+'">@'+esc(x.handle)+'<small>'+(x.mode==='live'?'Live':'Practice')+'</small></button>'}).join('')+'<a class="abtn alt n-cta" href="/connect.html">+ Connect another account</a>';
@@ -252,9 +253,11 @@ function accDialog(){
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-go')){var g=b.getAttribute('data-go');S.view=g==='settings'?'settings':g==='leads'?'leads':g==='ai'?'ai':'home';render();window.scrollTo(0,0)}
+  if(b.hasAttribute('data-go')){var g=b.getAttribute('data-go');go(g==='leads'?'people':g)}
+  else if(b.hasAttribute('data-filter')){S.filter=b.getAttribute('data-filter');render()}
+  else if(b.hasAttribute('data-peek')){var pk=b.getAttribute('data-peek').split('|');go('people',{reel:pk[0]||'',f:pk[1]||'all'})}
   else if(b.hasAttribute('data-open'))openEditor(b.getAttribute('data-open')||null);
-  else if(b.hasAttribute('data-back')){S.view='home';render()}
+  else if(b.hasAttribute('data-back')){S.view=S.from||'posts';render()}
   else if(b.hasAttribute('data-save'))save();
   else if(b.hasAttribute('data-toggle'))toggle();
   else if(b.hasAttribute('data-remove'))remove();
@@ -266,7 +269,8 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
 });
+document.addEventListener('change',function(e){if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-mode-sw')){Promise.resolve(toggleMode()).then(render)}});
 document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#nEd')){refresh();saveDraft()}});
 document.addEventListener('change',function(e){if(e.target.closest&&e.target.closest('#nEd')){refresh();saveDraft()}});
-window.addEventListener('lc-authed',async function(e){if(e&&e.detail&&e.detail.role)document.body.dataset.role=e.detail.role;S.view='home';await loadAccounts();await loadData()});
+window.addEventListener('lc-authed',async function(e){if(e&&e.detail&&e.detail.role)document.body.dataset.role=e.detail.role;S.view='home';S.home=null;await loadAccounts();await loadData()});
 })();

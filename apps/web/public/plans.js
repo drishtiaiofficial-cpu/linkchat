@@ -57,9 +57,9 @@
       if (!S.ok) { card.hidden = true; } else {
         card.hidden = false;
         var p = planByKey(S.ws.plan || 'free'), key = S.ws.plan || 'free', pn = pending(), d = S.ws.plan_expires_at ? L.daysLeft(S.ws.plan_expires_at) : null;
-        var sub = key === 'free' ? 'Free for as long as you like.' : (S.ws.plan_expires_at ? 'Active until ' + L.fmtDate(S.ws.plan_expires_at) + '.' : 'Active.');
+        var sub = key === 'free' ? 'Free for as long as you like.' : (S.ws.plan_expires_at ? 'Renews manually on ' + L.fmtDate(S.ws.plan_expires_at) + '.' : 'Active.');
         var warn = key !== 'free' && d !== null && d <= 3;
-        card.innerHTML = '<div class="pl-set"><h3>Your plan</h3><div class="pl-name">' + esc((p && p.name) || key) + '</div><div class="pl-sub' + (warn ? ' warn' : '') + '">' + esc(sub) + (warn ? ' Renew soon.' : '') + '</div>' + (pn ? '<div class="pl-pend">Payment of &#8377;' + esc(pn.amount_inr) + ' is waiting for approval.</div>' : '') + '<button type="button" class="pl-btn" data-plans>' + (key === 'free' ? 'See plans' : 'Renew or change plan') + '</button></div>';
+        card.innerHTML = '<div class="pl-set"><h3>Current plan</h3><div class="pl-name">' + esc((p && p.name) || key) + '</div><div class="pl-sub' + (warn ? ' warn' : '') + '">' + esc(sub) + (warn ? ' Renew soon.' : '') + '</div>' + (pn ? '<div class="pl-pend">Payment of &#8377;' + esc(pn.amount_inr) + ' is waiting for approval.</div>' : '') + '<button type="button" class="pl-btn" data-plans>' + (key === 'free' ? 'Upgrade' : 'Manage plan') + '</button></div>';
       }
     }
     if (isOpen()) draw();

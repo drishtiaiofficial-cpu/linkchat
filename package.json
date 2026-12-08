@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:web": "node --test apps/web/planlogic.test.mjs"
+    "test:web": "node --test apps/web/planlogic.test.mjs apps/web/viewlogic.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
