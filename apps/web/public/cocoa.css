@@ -173,3 +173,17 @@ html,body{overscroll-behavior-y:none}
   .n-ed>.n-pv{grid-column:2!important;grid-row:1/span 5;align-self:start;position:sticky;top:calc(var(--bh,96px) + 12px)}
   .ig-ph{min-height:0}
 }
+
+/* ---- part 7: one look for every expandable row ---- */
+.cx-grp{border:0;margin:10px 0 0}
+.cx-grp>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;color:var(--ink)}
+.cx-grp>summary::-webkit-details-marker{display:none}.cx-grp>summary::marker{content:""}
+.cx-grp>summary b{display:block;font-size:16px}
+.cx-grp>summary small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:2px}
+.cx-grp>summary i{font-style:normal;font-size:24px;color:var(--muted);transition:transform .15s}
+.cx-grp[open]>summary i{transform:rotate(90deg)}
+.cx-grp[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0;background:var(--soft)}
+.cx-grp>.auForm{padding:12px 14px;border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;background:var(--card)}
+.cx-grp>summary:active{background:var(--soft)}
+.cx-grp>summary i{font-size:0!important;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-right:4px}
+.cx-grp[open]>summary i{transform:rotate(45deg)}

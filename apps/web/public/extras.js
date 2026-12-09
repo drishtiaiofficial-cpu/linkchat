@@ -25,7 +25,7 @@
     if (a && owner) {
       h += '<div class="card n-s" id="nLim"><h3>Sending</h3>' +
         '<label class="cx-big"><span><b>Send DMs for real</b><small>' + (live ? 'On: DMs are sent. Safety limits always apply.' : 'Off: DMs are only prepared. On: they are sent.') + '</small></span><input type="checkbox" data-mode-sw' + (live ? ' checked' : '') + ' aria-label="Send DMs for real"><i></i></label>' +
-        '<details class="n-more cx-adv"><summary>Speed and limits</summary><div class="auForm">' +
+        '<details class="n-more cx-grp cx-adv"><summary><span><b>Speed and limits</b><small>Delays and daily limits</small></span><i aria-hidden="true">&#8250;</i></summary><div class="auForm">' +
         H.fld('Seconds between messages', '<input data-a="gap_seconds" inputmode="numeric" value="' + esc(a.gap_seconds || 20) + '">', 'Default 20. Never below 15. Slower is safer.', 'gap') +
         H.fld('Daily message limit', '<input data-a="daily_cap" inputmode="numeric" value="' + esc(a.daily_cap == null ? '' : a.daily_cap) + '" placeholder="Automatic (warm-up)">', 'Can only lower the automatic warm-up limit.', 'daily_cap') +
         H.fld('Seconds before the link after a tap', '<input data-a="link_gap_seconds" inputmode="numeric" value="' + esc(a.link_gap_seconds == null ? '' : a.link_gap_seconds) + '" placeholder="15">', '15 to 3600.', 'link_gap_seconds') +

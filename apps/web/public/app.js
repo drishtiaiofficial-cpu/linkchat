@@ -101,6 +101,7 @@ function openEditor(mid){
   var c=campFor(mid||null),m=mid?(S.media||[]).find(function(x){return x.id===mid})||null:null;
   S.from=S.view==='edit'?S.from:S.view;S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
 }
+function grp(t,sub,body){return '<details class="n-more cx-grp"><summary><span><b>'+t+'</b><small>'+sub+'</small></span><i aria-hidden="true">&#8250;</i></summary><div class="auForm">'+body+'</div></details>'}
 function editHtml(){
   var E=S.ed,c=E.camp||{keywords:[],link_url:'',flow:'gate',require_follow:false,variants:['Here you go! {link}','Hey {name}, here is your link {link}','All yours 😊 {link}'],reply_comment:false,reply_variants:[],status:'draft'};
   var kw=arr(c.keywords).filter(function(k){return k!=='zz-edit-me'}).join(', '),gate=c.flow==='gate',st=c.status;
@@ -110,17 +111,19 @@ function editHtml(){
   fld('When someone comments','<input data-f="keywords" value="'+esc(kw)+'" placeholder="link, info, price" autocapitalize="none" autocomplete="off">','Your word(s), separated by commas. Leave empty to reply to every comment.','keywords')+
   fld('Send this link','<input data-f="link_url" value="'+esc(c.link_url||'')+'" inputmode="url" placeholder="https://" autocapitalize="none" autocomplete="off">','The link is always exactly this one.','link_url')+
   '</div><div class="n-pv"><div class="auPt">What they receive</div><div data-prev></div></div>'+
-  '<details class="n-more"><summary>More options</summary><div class="auForm">'+
+  grp('Message','How the chat starts and the button',
   fld('How it works','<select data-f="flow"><option value="gate"'+(gate?' selected':'')+'>Button first (recommended)</option><option value="direct"'+(gate?'':' selected')+'>Send the link directly</option></select>','Button first: a friendly message with a button, the link follows the tap.','flow')+
   '<div class="auGate"'+(gate?'':' hidden')+'>'+
   fld('First message','<textarea data-f="gate_text" rows="3" maxlength="400" placeholder="Leave empty for the default message">'+esc(c.gate_text||'')+'</textarea>','Use {name} for their name. No links. Up to 45 words, 3 emoji.','gate_text')+
-  fld('Button text','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+
-  sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks)+sw('require_follow','Ask them to follow first',!!c.require_follow)+
+  fld('Button name','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+'</div>')+
+  grp('Link','The message that carries your link',
+  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button><select data-ailang aria-label="AI language"><option value="en">English</option><option value="hinglish">Hinglish</option></select><button type="button" class="abtn alt" data-ai>Write with AI</button><p class="n-sub" data-aimsg role="status"></p>')+
+  grp('Smart options','Follow first, click count, public reply',
+  sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks)+
+  '<div class="auGate"'+(gate?'':' hidden')+'>'+sw('require_follow','Ask them to follow first',!!c.require_follow)+
   '<div class="auFol"'+(c.require_follow?'':' hidden')+'>'+fld('Follow reminder','<textarea data-f="nudge_text" rows="3" maxlength="400" placeholder="Leave empty for the default reminder">'+esc(c.nudge_text||'')+'</textarea>','Sent when they tap without following. Use {handle} for your @handle.','nudge_text')+fld('Profile button text','<input data-f="profile_button" maxlength="20" value="'+esc(c.profile_button||'')+'" placeholder="Leave empty for the default">','Up to 20 characters. No links.','profile_button')+fld('Follow check button text','<input data-f="follow_ok_button" maxlength="20" value="'+esc(c.follow_ok_button||'')+'" placeholder="Leave empty for the default">','Shown under the reminder. Up to 20 characters.','follow_ok_button')+'</div></div>'+
-  fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button><select data-ailang aria-label="AI language"><option value="en">English</option><option value="hinglish">Hinglish</option></select><button type="button" class="abtn alt" data-ai>Write with AI</button><p class="n-sub" data-aimsg role="status"></p>'+
   sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
-  '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>'+
-  '</div></details>'+
+  '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>')+
   '<div class="n-act"><button type="button" class="abtn" data-save>'+(!E.camp?'Start automation':st==='active'?'Save changes':'Save and resume')+'</button>'+
   (E.camp?'<button type="button" class="abtn alt" data-toggle>'+(st==='active'?'Pause':'Resume')+'</button>':'')+'</div><p class="auMsg" data-msg role="status"></p>'+
   (E.camp?'<button type="button" class="n-link n-danger" data-remove>Remove this automation</button>':'')+'</article>';
@@ -132,7 +135,7 @@ function setW(k,t){var e=$('nEd').querySelector('[data-w="'+k+'"]');if(e)e.textC
 function refresh(){
   var root=$('nEd');if(!root)return;
   var v=read(),a=acc(),h=(a&&a.handle)||'you',gate=v.flow==='gate',follow=!!v.require_follow;
-  root.querySelector('.auGate').hidden=!gate;root.querySelector('.auFol').hidden=!follow;root.querySelector('.auPub').hidden=!v.reply_comment;
+  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});root.querySelector('.auFol').hidden=!follow;root.querySelector('.auPub').hidden=!v.reply_comment;
   var out='',btn=(v.gate_button||'').trim().slice(0,20)||(follow?'I\'m following ✅':'Send me the link');
   var g=(v.gate_text||'').trim(),n=(v.nudge_text||'').trim();
   setW('gate_text',g&&!okCustom(g)?'Too long, has a link or too many emoji. The default will be used.':'');
