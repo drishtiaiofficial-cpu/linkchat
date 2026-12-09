@@ -101,6 +101,8 @@ function openEditor(mid){
   var c=campFor(mid||null),m=mid?(S.media||[]).find(function(x){return x.id===mid})||null:null;
   S.from=S.view==='edit'?S.from:S.view;S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
 }
+function plan(){return window.LC_plan?window.LC_plan():{follow:true,track:true,maxLink:null,maxReply:null}}
+function lock(t){return '<button type="button" class="cx-lock" data-upgrade><span><b>'+t+'</b><small>Available on a paid plan</small></span><i aria-hidden="true">&#128274;</i></button>'}
 function grp(t,sub,body){return '<details class="n-more cx-grp"><summary><span><b>'+t+'</b><small>'+sub+'</small></span><i aria-hidden="true">&#8250;</i></summary><div class="auForm">'+body+'</div></details>'}
 function editHtml(){
   var E=S.ed,c=E.camp||{keywords:[],link_url:'',flow:'gate',require_follow:false,variants:['Here you go! {link}','Hey {name}, here is your link {link}','All yours 😊 {link}'],reply_comment:false,reply_variants:[],status:'draft'};
@@ -117,10 +119,12 @@ function editHtml(){
   fld('First message','<textarea data-f="gate_text" rows="3" maxlength="400" placeholder="Leave empty for the default message">'+esc(c.gate_text||'')+'</textarea>','Use {name} for their name. No links. Up to 45 words, 3 emoji.','gate_text')+
   fld('Button name','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+'</div>')+
   grp('Link','The message that carries your link',
+  fld('How the link is sent','<select data-f="link_mode"><option value="button"'+(c.link_mode==='plain'?'':' selected')+'>As a button (recommended)</option><option value="plain"'+(c.link_mode==='plain'?' selected':'')+'>Inside the message</option></select>','Button: a tidy button opens your link. Inside the message: the link is written in the chat.','link_mode')+
+  '<div class="auLb"'+(c.link_mode==='plain'?' hidden':'')+'>'+fld('Link button name','<input data-f="link_button" maxlength="20" value="'+esc(c.link_button||'')+'" placeholder="Open link">','Up to 20 characters. No links.','link_button')+'</div>'+
   fld('Link message (one per line)','<textarea data-f="variants" rows="3">'+esc(arr(c.variants).join('\n'))+'</textarea>','Use {name} and {link}. Max 25 words, 1 emoji, no other links. One is picked at random.','variants')+'<button type="button" class="abtn alt" data-fill>Fill with ready-made messages</button><select data-ailang aria-label="AI language"><option value="en">English</option><option value="hinglish">Hinglish</option></select><button type="button" class="abtn alt" data-ai>Write with AI</button><p class="n-sub" data-aimsg role="status"></p>')+
   grp('Smart options','Follow first, click count, public reply',
-  sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks)+
-  '<div class="auGate"'+(gate?'':' hidden')+'>'+sw('require_follow','Ask them to follow first',!!c.require_follow)+
+  (plan().track?sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks):lock('Count link clicks'))+
+  '<div class="auGate"'+(gate?'':' hidden')+'>'+(plan().follow?sw('require_follow','Ask them to follow first',!!c.require_follow):lock('Ask them to follow first'))+
   '<div class="auFol"'+(c.require_follow?'':' hidden')+'>'+fld('Follow reminder','<textarea data-f="nudge_text" rows="3" maxlength="400" placeholder="Leave empty for the default reminder">'+esc(c.nudge_text||'')+'</textarea>','Sent when they tap without following. Use {handle} for your @handle.','nudge_text')+fld('Profile button text','<input data-f="profile_button" maxlength="20" value="'+esc(c.profile_button||'')+'" placeholder="Leave empty for the default">','Up to 20 characters. No links.','profile_button')+fld('Follow check button text','<input data-f="follow_ok_button" maxlength="20" value="'+esc(c.follow_ok_button||'')+'" placeholder="Leave empty for the default">','Shown under the reminder. Up to 20 characters.','follow_ok_button')+'</div></div>'+
   sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
   '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>')+
@@ -135,7 +139,7 @@ function setW(k,t){var e=$('nEd').querySelector('[data-w="'+k+'"]');if(e)e.textC
 function refresh(){
   var root=$('nEd');if(!root)return;
   var v=read(),a=acc(),h=(a&&a.handle)||'you',gate=v.flow==='gate',follow=!!v.require_follow;
-  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});root.querySelector('.auFol').hidden=!follow;root.querySelector('.auPub').hidden=!v.reply_comment;
+  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});var lbx=root.querySelector('.auLb');if(lbx)lbx.hidden=v.link_mode==='plain';root.querySelector('.auFol').hidden=!follow;root.querySelector('.auPub').hidden=!v.reply_comment;
   var out='',btn=(v.gate_button||'').trim().slice(0,20)||(follow?'I\'m following ✅':'Send me the link');
   var g=(v.gate_text||'').trim(),n=(v.nudge_text||'').trim();
   setW('gate_text',g&&!okCustom(g)?'Too long, has a link or too many emoji. The default will be used.':'');
@@ -157,7 +161,7 @@ function refresh(){
   var firstTxt=g&&okCustom(g)?g.split('{name}').join('Alex'):defGate(follow,h,'Alex');
   var nudgeTxt=n&&okCustom(n)?n.split('{handle}').join('@'+h):defNudge(h);
   var pubTxt=rv.filter(function(x){return x.length<=80&&emo(x)<=1&&!URLISH.test(x)&&x.indexOf('@')<0})[0]||'Check your DMs! 📩';
-  root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:(String(v.keywords).split(',')[0]||'').trim()||'link',first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',pbtn:String(v.profile_button||'').trim().slice(0,20),fbtn:String(v.follow_ok_button||'').trim().slice(0,20),linkMsg:good[0]||'(add a valid link message)',pub:v.reply_comment?pubTxt:''}):out;
+  root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:(String(v.keywords).split(',')[0]||'').trim()||'link',first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',pbtn:String(v.profile_button||'').trim().slice(0,20),fbtn:String(v.follow_ok_button||'').trim().slice(0,20),linkMsg:good[0]||'(add a valid link message)',lbtn:v.link_mode==='plain'?'':(String(v.link_button||'').trim().slice(0,20)||'Open link'),pub:v.reply_comment?pubTxt:''}):out;
 }
 function msg(t,bad){var m=document.querySelector('#nEd [data-msg]');if(m){m.textContent=t||'';m.style.color=bad?'var(--red)':'var(--green)'}}
 function collect(status){
@@ -165,9 +169,10 @@ function collect(status){
   String(v.keywords).split(/[,\n]/).forEach(function(x){x=x.trim().toLowerCase().slice(0,40);if(x&&kw.indexOf(x)<0)kw.push(x)});
   if(kw.length>20)throw new Error('Max 20 words');
   var link=String(v.link_url).trim();if(!https(link))throw new Error('The link must start with https://');
-  var vs=lines(v.variants,5);if(!vs.length)throw new Error('Add at least one link message');
-  return {media_id:S.ed.mid,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
-    require_follow:!!v.require_follow,track_clicks:!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,5),status:status,
+  var PL=plan();var vs=lines(v.variants,20);if(!vs.length)throw new Error('Add at least one link message');
+  if(PL.maxLink&&vs.length>PL.maxLink)throw new Error('Your plan allows up to '+PL.maxLink+' link messages');
+  return {media_id:S.ed.mid,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',link_mode:v.link_mode==='plain'?'plain':'button',link_button:String(v.link_button||'').trim().slice(0,20)||null,gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
+    require_follow:PL.follow&&!!v.require_follow,track_clicks:PL.track&&!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,20),status:status,
     name:((S.ed.media&&S.ed.media.caption?String(S.ed.media.caption).trim().slice(0,40):'')||(S.ed.mid?'Post '+String(S.ed.mid).slice(-6):'Every post and reel'))};
 }
 async function save(){
@@ -269,6 +274,7 @@ document.addEventListener('click',function(e){
   else if(b.hasAttribute('data-pickacc'))chooseAcc(b.getAttribute('data-pickacc'));
   else if(b.hasAttribute('data-ai')){var ed2=$('nEd'),am=ed2.querySelector('[data-aimsg]'),m2=S.ed.media,lg=ed2.querySelector('[data-ailang]');am.textContent='Writing...';b.disabled=true;aiCall({action:'variants',account_id:S.id,hint:(m2&&m2.caption)||'',lang:lg?lg.value:'en'}).then(function(r){b.disabled=false;if(!r||!r.ok){am.textContent=(r&&r.detail)||'AI is not available.';return}var tv2=ed2.querySelector('[data-f="variants"]'),tr2=ed2.querySelector('[data-f="reply_variants"]');if(tv2)tv2.value=r.dm.join('\n');if(tr2&&r.reply.length)tr2.value=r.reply.join('\n');am.textContent='Done. Read them, edit if you like, then Start.';refresh();saveDraft()})}
   else if(b.hasAttribute('data-fill')){var ed=$('nEd'),fl=window.LC_fill(),tv=ed.querySelector('[data-f="variants"]'),tr=ed.querySelector('[data-f="reply_variants"]');if(tv&&(!tv.value.trim()||confirm('Replace your link messages with ready-made ones?')))tv.value=fl.variants;if(tr&&!tr.closest('[hidden]')&&(!tr.value.trim()||confirm('Replace your public replies too?')))tr.value=fl.reply_variants;refresh();saveDraft()}
+  else if(b.hasAttribute('data-upgrade')){if(window.LC_plansOpen)window.LC_plansOpen()}
   else if(b.hasAttribute('data-pv')){window.LC_igStage(+b.getAttribute('data-pv'));refresh()}
   else if(b.id==='nAcc')accDialog();
 });

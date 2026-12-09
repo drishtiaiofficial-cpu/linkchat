@@ -187,3 +187,7 @@ html,body{overscroll-behavior-y:none}
 .cx-grp>summary:active{background:var(--soft)}
 .cx-grp>summary i{font-size:0!important;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-right:4px}
 .cx-grp[open]>summary i{transform:rotate(45deg)}
+
+/* ---- part 8: locked options ---- */
+.cx-lock{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:10px 14px;margin:8px 0;border:1px dashed var(--line);border-radius:14px;background:var(--soft);color:var(--ink);text-align:left;font:inherit}
+.cx-lock b{display:block}.cx-lock small{display:block;color:var(--muted);font-size:13px;font-weight:400}

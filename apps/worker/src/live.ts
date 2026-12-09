@@ -9,7 +9,7 @@ import type { Env } from './index.js';
 
 interface Acc { handle?: string | null; id: string; workspace_id: string; ig_user_id: string | null; gap_seconds?: number | null; live_since?: string | null; daily_cap?: number | null; link_gap_seconds?: number | null; pub_gap_seconds?: number | null; person_daily_max?: number | null }
 interface Job { id: string; comment_id: string; campaign_id: string | null; from_id: string | null; username: string | null; reel_id: string | null; comment_at: string; stage: string | null; recipient_id: string | null }
-interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null; follow_ok_button?: string | null; profile_button?: string | null; link_button?: string | null; track_clicks?: boolean | null; short_code?: string | null }
+interface Camp { id: string; link_url: string; variants: string[]; template: string; flow?: string | null; gate_text?: string | null; gate_button?: string | null; reply_comment?: boolean | null; require_follow?: boolean | null; nudge_text?: string | null; status?: string | null; variant_seq?: number | null; follow_ok_button?: string | null; profile_button?: string | null; link_button?: string | null; link_mode?: string | null; track_clicks?: boolean | null; short_code?: string | null }
 interface Hist { from_id: string | null; reel_id: string | null; sent_at: string; stage?: string | null }
 
 const DAY = 86_400_000;
@@ -138,7 +138,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
     db.select<{ token_enc: string }>('account_tokens', `account_id=eq.${id}&select=token_enc&limit=1`),
     db.select<Hist>('dm_jobs', `account_id=eq.${id}&status=eq.sent&sent_at=gte.${iso(now - DAY)}&order=sent_at.desc&limit=2000&select=from_id,reel_id,sent_at,stage`),
     db.select<{ ig_user_id: string }>('contacts', `account_id=eq.${id}&opted_out=eq.true&select=ig_user_id`),
-    db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button,link_button,track_clicks,short_code`),
+    db.select<Camp>('campaigns', `account_id=eq.${id}&select=id,link_url,variants,template,flow,gate_text,gate_button,reply_comment,require_follow,nudge_text,status,variant_seq,follow_ok_button,profile_button,link_button,link_mode,track_clicks,short_code`),
     db.select<{ state: { nextAllowedAt?: number; runStart?: number | null } }>('queue_state', `account_id=eq.${id}&select=state&limit=1`),
   ]);
   if (recent.filter((r) => r.status === 'failed' && r.error !== 'compose_failed' && r.error !== 'sending' && !commentOnlyError(r.error)).length >= 3) { await stop('3 failures in last 20'); return; }
@@ -211,7 +211,8 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
         const out = await sendWithButtons(acc.ig_user_id, token, to, text, nudge && prof ? [prof, tap] : [tap]);
         res = out.res;
         via = nudge ? `nudge_${out.via}` : out.via;
-      } else if (isLink && camp) {
+      } else if (camp && camp.link_mode !== 'plain' && (isLink || (r && r.ok))) {
+        // The link goes in a card with an Open link button (the default). If Meta refuses the card, plain text with the link goes out.
         const out = await sendLinkCard(acc.ig_user_id, token, to, text, sendLink(camp), okBtn(camp.link_button) ?? 'Open link');
         res = out.res;
         via = `link_${out.via}`;

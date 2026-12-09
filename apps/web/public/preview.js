@@ -19,7 +19,7 @@ window.LC_igPrev=function(c){
     body=top(c.h)+bub(c.first)+btns(c.follow?[c.pbtn||'Visit Profile',c.btn]:[c.btn])+(c.follow?'<div class="ig-tap">If they tap without following</div>'+bub(c.nudge)+btns([c.pbtn||'Visit Profile',c.fbtn||"I'm following ✅"]):'');
     help='They get this DM right away. The link is sent only after they tap the button.';
   }else{
-    body=top(c.h)+(c.gate?'<div class="ig-tap">After they tap</div>':'')+bub(c.linkMsg,c.link);
+    body=top(c.h)+(c.gate?'<div class="ig-tap">After they tap</div>':'')+(c.lbtn?bub(String(c.linkMsg).split(c.link).join('').replace(/\s{2,}/g,' ').trim()||'Here you go!','')+btns([c.lbtn]):bub(c.linkMsg,c.link));
     help=c.gate?'The link arrives in the same chat.':'They get the link directly in DM.';
   }
   return '<div class="ig-tabs">'+names.map(function(t,i){return '<button type="button" data-pv="'+(i+1)+'" aria-pressed="'+(st===i+1)+'">'+(i+1)+'. '+t+'</button>'}).join('')+'</div><div class="ig-ph">'+body+'</div><p class="ig-help">'+esc(help)+'</p>';
