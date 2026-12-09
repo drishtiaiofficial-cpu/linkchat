@@ -45,7 +45,8 @@
       chip.addEventListener('click', function () { openSheet('list'); });
       brand.appendChild(chip);
     }
-    var c = S.ok ? L.chip(S.ws, S.plans) : { text: '', tone: '' };
+    var isOwner = document.body.dataset.role === 'owner';
+    var c = S.ok && !isOwner ? L.chip(S.ws, S.plans) : { text: '', tone: '' };
     if (chip) { chip.hidden = !c.text; chip.textContent = c.text; chip.className = 'pl-chip' + (c.tone ? ' ' + c.tone : ''); chip.setAttribute('aria-label', 'Your plan: ' + c.text + '. Tap to see plans'); }
     var host = $('vSetDyn'), card = $('planCard');
     if (host && !card) {
@@ -54,7 +55,7 @@
       card.addEventListener('click', function (e) { if (e.target.closest('[data-plans]')) openSheet('list'); });
     }
     if (card) {
-      if (!S.ok) { card.hidden = true; } else {
+      if (!S.ok || isOwner) { card.hidden = true; } else {
         card.hidden = false;
         var p = planByKey(S.ws.plan || 'free'), key = S.ws.plan || 'free', pn = pending(), d = S.ws.plan_expires_at ? L.daysLeft(S.ws.plan_expires_at) : null;
         var sub = key === 'free' ? 'Free for as long as you like.' : (S.ws.plan_expires_at ? 'Renews manually on ' + L.fmtDate(S.ws.plan_expires_at) + '.' : 'Active.');

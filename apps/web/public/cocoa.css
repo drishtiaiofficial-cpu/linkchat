@@ -164,3 +164,12 @@ html,body{overscroll-behavior-y:none}
 #vSet .card.n-s .cx-lrow{border-top:1px solid var(--line)}
 #vSet .card.n-s .cx-pref+.seg,#vSet .card.n-s .cx-pref+*{margin-bottom:6px}
 @media(min-width:900px){.n-dock{top:var(--bh,96px)!important}}
+
+/* ---- part 6: no blur, steady editor preview ---- */
+.n-bar,.n-dock,.cx-lvb{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--bg)!important}
+.n-back{box-shadow:0 0 0 10px var(--bg),0 1px 6px rgba(60,35,10,.10)!important}
+@media(min-width:900px){
+  .n-ed>*{grid-column:1!important}
+  .n-ed>.n-pv{grid-column:2!important;grid-row:1/span 5;align-self:start;position:sticky;top:calc(var(--bh,96px) + 12px)}
+  .ig-ph{min-height:0}
+}
