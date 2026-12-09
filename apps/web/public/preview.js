@@ -2,7 +2,7 @@
 'use strict';
 var st=1;
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function av(n){return '<i class="ig-av">'+esc(String(n||'?').charAt(0).toUpperCase())+'</i>'}
+function av(n){var u=window.LC_curAv;return '<i class="ig-av">'+esc(String(n||'?').charAt(0).toUpperCase())+(u&&/^https:/.test(u)?'<img src="'+esc(u)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'</i>'}
 function bub(t,link){var h=esc(t).replace(/\n/g,'<br>');if(link)h=h.split(esc(link)).join('<span class="ig-ln">'+esc(link)+'</span>');return '<div class="ig-b">'+h+'</div>'}
 function btns(a){return '<div class="ig-bt">'+a.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>'}
 function top(h){return '<div class="ig-top">'+av(h)+'<b>'+esc(h)+'</b></div>'}

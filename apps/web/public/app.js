@@ -23,7 +23,7 @@ function nice(e){var t=((e&&e.message)||'')+' '+((e&&e.code)||'');if(/42703/.tes
 /* ---------- data ---------- */
 async function loadAccounts(){
   var sb=window.LC_SB;
-  var r=await sb.from('accounts').select('id,handle,status,mode,live_since,workspace_id,ig_user_id,gap_seconds,daily_cap,link_gap_seconds,pub_gap_seconds,person_daily_max').order('handle');
+  var r=await sb.from('accounts').select('id,handle,status,mode,live_since,workspace_id,ig_user_id,gap_seconds,daily_cap,link_gap_seconds,pub_gap_seconds,person_daily_max,avatar_url').order('handle');
   S.accs=r.data||[];
   var want=null;try{want=localStorage.getItem('lc_active')}catch(e){}
   if(!S.accs.some(function(a){return a.id===want}))want=S.accs.length?S.accs[0].id:null;
@@ -161,6 +161,7 @@ function refresh(){
   var firstTxt=g&&okCustom(g)?g.split('{name}').join('Alex'):defGate(follow,h,'Alex');
   var nudgeTxt=n&&okCustom(n)?n.split('{handle}').join('@'+h):defNudge(h);
   var pubTxt=rv.filter(function(x){return x.length<=80&&emo(x)<=1&&!URLISH.test(x)&&x.indexOf('@')<0})[0]||'Check your DMs! 📩';
+  window.LC_curAv=(acc()||{}).avatar_url||'';
   root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:(String(v.keywords).split(',')[0]||'').trim()||'link',first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',pbtn:String(v.profile_button||'').trim().slice(0,20),fbtn:String(v.follow_ok_button||'').trim().slice(0,20),linkMsg:good[0]||'(add a valid link message)',lbtn:v.link_mode==='plain'?'':(String(v.link_button||'').trim().slice(0,20)||'Open link'),pub:v.reply_comment?pubTxt:''}):out;
 }
 function msg(t,bad){var m=document.querySelector('#nEd [data-msg]');if(m){m.textContent=t||'';m.style.color=bad?'var(--red)':'var(--green)'}}
@@ -254,7 +255,7 @@ window.LC_go=go;window.LC_S=S;window.LC_render=function(){render()};
 function chooseAcc(id){S.id=id;try{localStorage.setItem('lc_active',id)}catch(e){}S.view='home';S.home=null;loadData()}
 function accDialog(){
   var d=document.createElement('dialog');d.className='auDlg';
-  d.innerHTML='<div class="auDh"><b>Instagram accounts</b><button type="button" class="n-link" data-x>Close</button></div>'+S.accs.map(function(x){return '<button type="button" class="n-acc" data-id="'+esc(x.id)+'" aria-pressed="'+(x.id===S.id)+'">@'+esc(x.handle)+'<small>'+(x.mode==='live'?'Live':'Practice')+'</small></button>'}).join('')+'<a class="abtn alt n-cta" href="/connect.html">+ Connect another account</a>';
+  d.innerHTML='<div class="auDh"><b>Instagram accounts</b><button type="button" class="n-link" data-x>Close</button></div>'+S.accs.map(function(x){return '<button type="button" class="n-acc" data-id="'+esc(x.id)+'" aria-pressed="'+(x.id===S.id)+'">'+(window.LC_avatar?window.LC_avatar(x.handle,x.avatar_url,''):'')+'<span>@'+esc(x.handle)+'</span><small>'+(x.mode==='live'?'Live':'Practice')+'</small></button>'}).join('')+'<a class="abtn alt n-cta" href="/connect.html">+ Connect another account</a>';
   document.body.appendChild(d);if(d.showModal)d.showModal();else d.setAttribute('open','');
   function shut(){if(d.close)d.close();d.remove()}
   d.addEventListener('click',function(e){if(e.target===d||e.target.closest('[data-x]')){shut();return}var b=e.target.closest('.n-acc');if(b){shut();chooseAcc(b.getAttribute('data-id'))}});

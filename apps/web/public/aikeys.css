@@ -1,16 +1,23 @@
-#vAi{padding-bottom:100px}
-.ak-back{margin:0 0 6px}
-.ak{display:grid;gap:10px;padding:16px;margin:0 0 12px}
-.ak-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px}
-.ak-k{color:var(--muted);font-size:14px;letter-spacing:.02em}
-.ak-l{font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 -4px}
+#vAi{padding-bottom:100px;max-width:720px;margin-inline:auto}
+.ak-sum{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0 0 14px;background:var(--soft)}
+.ak-sum b{display:block;font-size:16px}.ak-sum small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.ak{display:grid;gap:12px;padding:16px;margin:0 0 14px}
+.ak-top{display:flex;align-items:center;gap:12px}
+.ak-n{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--tan);display:grid;place-items:center;font-weight:700}
+.ak-t{flex:1;min-width:0}.ak-t b{display:block;font-size:16px}.ak-t small{display:block;color:var(--muted);font-size:13px}
+.ak-key{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.ak-key code{font:600 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;flex:1}
+.ak-key em{font-style:normal;font-size:13px;color:var(--muted)}
+.ak-dot{width:9px;height:9px;border-radius:50%;background:var(--line)}.ak-dot.on{background:var(--green,#2f7d4f)}
+.ak-l{font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 -6px}
 .ak-l small{font-weight:400}
 .ak input:not([type=checkbox]),.ak select{width:100%;box-sizing:border-box;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font:inherit;font-size:16px}
 .ak-r{display:grid;grid-template-columns:1fr auto;gap:8px}
-.ak button{min-height:50px;border-radius:12px;font-size:15px;font-weight:600;padding:0 16px}
+.ak button{min-height:50px;border-radius:12px;font-size:15px;font-weight:600;padding:0 16px;margin:0}
 .ak-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ak-add{width:100%}
-.ak-empty{border-style:dashed}
+.ak-b3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ak-add{width:100%;border-style:dashed}
+.ak-empty{border-style:dashed;background:transparent}
 .ak-s{margin:0;min-height:18px;font-size:13px;color:var(--muted)}
 .ak-adv summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--muted)}
 .ak-adv{display:grid;gap:8px}

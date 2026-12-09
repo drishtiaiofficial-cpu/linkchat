@@ -12,6 +12,10 @@
   function seg(name, cur, opts) {
     return '<div class="cx-seg" role="radiogroup" aria-label="' + esc(name) + '">' + opts.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (cur === o[0]) + '" data-theme-pick="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   }
+  window.LC_avatar = function (handle, url, size) {
+    var l = esc(String(handle || '?').charAt(0).toUpperCase());
+    return '<span class="cx-av ' + (size || '') + '" aria-hidden="true">' + l + (url && /^https:/.test(url) ? '<img src="' + esc(url) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>';
+  };
   function row(title, sub, right) { return '<div class="cx-row"><div><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (right || '') + '</div>'; }
   function link(href, text) { return '<a class="cx-lrow" href="' + esc(href) + '" target="_blank" rel="noopener"><span>' + text + '</span><i aria-hidden="true">&#8250;</i></a>'; }
   function legal(href, text) { return '<a class="cx-lrow" href="' + esc(href) + '" data-legal="' + esc(text) + '"><span>' + esc(text) + '</span><i aria-hidden="true">&#8250;</i></a>'; }
@@ -19,9 +23,18 @@
 
   window.LC_settings = function (S, H) {
     var a = (S.accs || []).filter(function (x) { return x.id === S.id; })[0] || null, h = '', owner = H.role() === 'owner', live = a && a.mode === 'live';
-    h += '<div class="card n-s"><h3>Your accounts</h3>' + (S.accs.length ? S.accs.map(function (x) {
-      return '<div class="cx-acc"><span class="cx-av" aria-hidden="true">' + esc(String(x.handle || '?').charAt(0).toUpperCase()) + '</span><div><b>@' + esc(x.handle) + '</b><small>' + (x.id === S.id ? 'Connected · using now' : 'Connected') + '</small></div>' + (x.id === S.id ? '' : '<button type="button" class="abtn alt n-sm" data-pickacc="' + esc(x.id) + '">Switch</button>') + '</div>';
-    }).join('') : '<p class="n-sub">No account connected yet.</p>') + '<a class="abtn alt n-cta" href="/connect.html">Add another account</a></div>';
+    var others = (S.accs || []).filter(function (x) { return x.id !== S.id; });
+    h += '<div class="card n-s cx-prof"><h3>Instagram account</h3>';
+    if (a) {
+      h += '<div class="cx-pf">' + window.LC_avatar(a.handle, a.avatar_url, 'lg') + '<div><b>@' + esc(a.handle) + '</b><small>Connected · using now</small></div></div>';
+      others.forEach(function (x) {
+        h += '<div class="cx-acc">' + window.LC_avatar(x.handle, x.avatar_url, '') + '<div><b>@' + esc(x.handle) + '</b><small>Connected</small></div><button type="button" class="abtn alt n-sm" data-pickacc="' + esc(x.id) + '">Switch</button></div>';
+      });
+      h += '<a class="cx-lrow" href="/connect.html"><span>Add another account</span><i aria-hidden="true">&#8250;</i></a>';
+    } else {
+      h += '<p class="n-sub">No account connected yet.</p><a class="cx-lrow" href="/connect.html"><span>Connect Instagram</span><i aria-hidden="true">&#8250;</i></a>';
+    }
+    h += '</div>';
     if (a && owner) {
       h += '<div class="card n-s" id="nLim"><h3>Sending</h3>' +
         '<label class="cx-big"><span><b>Send DMs for real</b><small>' + (live ? 'On: DMs are sent. Safety limits always apply.' : 'Off: DMs are only prepared. On: they are sent.') + '</small></span><input type="checkbox" data-mode-sw' + (live ? ' checked' : '') + ' aria-label="Send DMs for real"><i></i></label>' +
@@ -33,11 +46,10 @@
         H.fld('Messages per person per post per day', '<input data-a="person_daily_max" inputmode="numeric" value="' + esc(a.person_daily_max == null ? '' : a.person_daily_max) + '" placeholder="3">', '1 to 3.', 'person_daily_max') +
         '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></details></div>';
     }
-    h += '<!--split-->';
-    h += '<div class="card n-s"><h3>Preferences</h3><div class="cx-pref"><b>Appearance</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
-    if (owner) h += '<div class="card n-s"><h3>Writing help</h3>' + goRow('ai', 'AI keys<small>Optional. Your own keys stay private.</small>') + '</div>';
-    h += '<div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
+    h += '<div class="card n-s"><h3>Appearance</h3><div class="cx-pref"><b>Theme</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
+    if (owner) h += '<div class="card n-s"><h3>Tools</h3>' + goRow('ai', 'AI keys<small>Optional. Your own keys stay private.</small>') + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
+    h += '<div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
     return h;
   };
 

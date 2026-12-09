@@ -1,3 +1,4 @@
+import { refreshAvatar } from './avatars.js';
 import { constantTimeEqual, describeNonComment, extractComments, extractMessages, verifySignature } from './webhook.js';
 import { ingestMessages, pollGates } from './gates.js';
 import { makeDb } from './db.js';
@@ -116,6 +117,7 @@ export default {
       try { sent = await runDryRun(db, Date.now(), Math.max(10, 40 - liveCalls - pollCalls), log); } catch (e) { error = String(e).slice(0, 300); }
       try { await watchdog(db, Date.now(), log); } catch (e) { log.push(`watchdog error ${String(e).slice(0, 80)}`); }
       try { await tokenCheck(db, env, Date.now(), log); } catch (e) { log.push(`token check error ${String(e).slice(0, 80)}`); }
+      try { await refreshAvatar(db, env, Date.now(), log); } catch (e) { log.push(`avatar error ${String(e).slice(0, 80)}`); }
       try { await refreshDue(db, env, Date.now(), log); } catch (e) { log.push(`refresh error ${String(e).slice(0, 80)}`); }
       await db.insert('heartbeat', { name: 'cron', at: new Date().toISOString(), info: { sent, error, log: log.slice(0, 8) } }, { onConflict: 'name' });
     })());

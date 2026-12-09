@@ -155,3 +155,13 @@ export async function isFollowing(userId: string, token: string): Promise<boolea
   const b = (await res.json().catch(() => ({}))) as { is_user_follow_business?: boolean };
   return typeof b.is_user_follow_business === 'boolean' ? b.is_user_follow_business : null;
 }
+
+/** Profile picture URL of a connected Instagram account, or null. The URL is short-lived, so it is refreshed. */
+export async function getProfilePic(igId: string, token: string): Promise<string | null> {
+  const q = new URLSearchParams({ fields: 'profile_picture_url', access_token: token });
+  const res = await fetch(`${G}/${igId}?${q}`);
+  if (!res.ok) return null;
+  const b = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const u = typeof b.profile_picture_url === 'string' ? b.profile_picture_url : '';
+  return /^https:\/\/[^\s]{8,1900}$/.test(u) ? u : null;
+}

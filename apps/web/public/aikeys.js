@@ -4,20 +4,19 @@ var last=null,busy=0;
 var PROV=[['','Detect automatically'],['gemini','Google Gemini'],['groq','Groq'],['xai','xAI Grok'],['openrouter','OpenRouter'],['openai','OpenAI'],['anthropic','Anthropic Claude'],['deepseek','DeepSeek'],['mistral','Mistral'],['together','Together'],['custom','Custom (OpenAI-style https address)']];
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function role(n){return n<=3?'Main':'Backup'}
-function head(n){return '<div class="ak-h"><div><b>Slot '+n+'</b> <span class="oc-b">'+role(n)+'</span></div>'}
+function top(n,s,right){return '<div class="ak-top"><span class="ak-n">'+n+'</span><div class="ak-t"><b>Slot '+n+'</b><small>'+role(n)+(s?' &middot; '+esc(s.provider):'')+'</small></div>'+(right||'')+'</div>'}
 function form(n){
-  return head(n)+'</div><label class="ak-l">API key</label><div class="ak-r"><input data-akkey type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your API key"><button type="button" data-akpaste>Paste</button></div>'+
+  return top(n,null)+'<label class="ak-l">API key</label><div class="ak-r"><input data-akkey type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your API key"><button type="button" data-akpaste>Paste</button></div>'+
     '<label class="ak-l">Model <small>(optional)</small></label><input data-akmodel autocapitalize="none" spellcheck="false" placeholder="Leave empty to choose automatically">'+
     '<details class="ak-adv" data-akadv><summary>Advanced</summary><label class="ak-l">Company</label><select data-akprov>'+PROV.map(function(p){return '<option value="'+p[0]+'">'+p[1]+'</option>'}).join('')+'</select><label class="ak-l">Custom address</label><input data-akurl autocapitalize="none" spellcheck="false" placeholder="https://api.example.com/v1"></details>'+
-    '<div class="ak-b"><button type="button" class="abtn" data-aksave>Save</button><button type="button" class="abtn alt" data-akcancel>Cancel</button></div><p class="ak-s" data-aks role="status"></p>';
+    '<div class="ak-b"><button type="button" class="abtn" data-aksave>Save key</button><button type="button" class="abtn alt" data-akcancel>Cancel</button></div><p class="ak-s" data-aks role="status"></p>';
 }
 function filled(n,s){
-  return head(n)+'<label class="ak-sw"><span>'+(s.enabled?'ON':'OFF')+'</span><input type="checkbox" data-aken'+(s.enabled?' checked':'')+' aria-label="Turn slot '+n+' on or off"></label></div>'+
-    '<div class="ak-k">'+(s.last4?'••••'+esc(s.last4):'••••')+' · '+esc(s.provider)+'</div>'+
-    '<label class="ak-l">Model</label><input data-akmodel autocapitalize="none" spellcheck="false" value="'+esc(s.model)+'" placeholder="Automatic">'+
+  return top(n,s,'<label class="ak-sw"><span>'+(s.enabled?'ON':'OFF')+'</span><input type="checkbox" data-aken'+(s.enabled?' checked':'')+' aria-label="Turn slot '+n+' on or off"></label>')+
+    '<div class="ak-key"><i class="ak-dot'+(s.enabled?' on':'')+'"></i><code>'+(s.last4?'&bull;&bull;&bull;&bull; '+esc(s.last4):'&bull;&bull;&bull;&bull;')+'</code><em>'+(s.enabled?'In use':'Off')+'</em></div>'+
+    '<label class="ak-l">Model</label><div class="ak-r"><input data-akmodel autocapitalize="none" spellcheck="false" value="'+esc(s.model)+'" placeholder="Automatic"><button type="button" class="abtn alt" data-aksetm>Save</button></div>'+
     '<div data-akpicker></div>'+
-    '<div class="ak-b"><button type="button" class="abtn alt" data-akbrowse>Browse models</button><button type="button" class="abtn alt" data-aksetm>Save model</button></div>'+
-    '<div class="ak-b"><button type="button" class="abtn alt" data-aktest>Test</button><button type="button" class="abtn alt admDanger" data-akdel>Delete</button></div><p class="ak-s" data-aks role="status"></p>';
+    '<div class="ak-b3"><button type="button" class="abtn alt" data-akbrowse>Models</button><button type="button" class="abtn alt" data-aktest>Test</button><button type="button" class="abtn alt admDanger" data-akdel>Delete</button></div><p class="ak-s" data-aks role="status"></p>';
 }
 window.LC_ai=async function(S,el,call,a){
   last=[S,el,call,a];
@@ -29,11 +28,13 @@ window.LC_ai=async function(S,el,call,a){
   el.innerHTML='<div class="n-hero"><h1>AI keys</h1><p>Loading...</p></div>';
   var r=await call({action:'status',account_id:a.id});
   if(my!==busy)return;
-  var back='<button type="button" class="abtn alt ak-back" data-go="settings">Back to Settings</button>';
+  var back='<button type="button" class="n-back" data-go="settings">&#8249; Settings</button>';
   if(!r||!r.ok){el.innerHTML=back+'<div class="n-hero"><h1>AI keys</h1><p>'+esc((r&&r.detail)||'Could not load.')+'</p></div>';return}
   var by={};r.slots.forEach(function(s){by[s.slot]=s});
-  var h=back+'<div class="n-hero"><h1>AI keys</h1><p>Optional. Add up to 5 keys from any provider. If one fails, the next one is used. Without keys, ready-made messages are used.</p></div>';
-  for(var i=1;i<=5;i++){var s=by[i];h+='<div class="card ak'+(s?'':' ak-empty')+'" data-slot="'+i+'">'+(s?filled(i,s):head(i)+'</div><button type="button" class="abtn ak-add" data-akadd>Add key</button>')+'</div>'}
+  var on=r.slots.filter(function(x){return x.enabled}).length;
+  var h=back+'<div class="n-hero"><h1>AI keys</h1><p>Optional. Add up to 5 keys from any provider. If one fails, the next one is used. Without keys, ready-made messages are used.</p></div>'+
+    '<div class="card ak-sum"><div><b>'+on+' of 5 in use</b><small>Keys stay private and are never shown again. Your saved link is never written by AI.</small></div></div>';
+  for(var i=1;i<=5;i++){var s=by[i];h+='<div class="card ak'+(s?'':' ak-empty')+'" data-slot="'+i+'">'+(s?filled(i,s):top(i,null)+'<button type="button" class="abtn ak-add" data-akadd>+ Add key</button>')+'</div>'}
   el.innerHTML=h;
 };
 function rerun(){window.LC_ai.apply(null,last)}
