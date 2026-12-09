@@ -101,7 +101,7 @@ function openEditor(mid){
   var c=campFor(mid||null),m=mid?(S.media||[]).find(function(x){return x.id===mid})||null:null;
   S.from=S.view==='edit'?S.from:S.view;S.ed={camp:c,mid:mid||null,media:m};S.view='edit';render();loadDraft();refresh();window.scrollTo(0,0);
 }
-function plan(){return window.LC_plan?window.LC_plan():{follow:true,track:true,maxLink:null,maxReply:null}}
+function plan(){return window.LC_plan?window.LC_plan():{follow:true,track:true,reply:true,maxLink:null,maxReply:null}}
 function lock(t){return '<button type="button" class="cx-lock" data-upgrade><span><b>'+t+'</b><small>Available on a paid plan</small></span><i aria-hidden="true">&#128274;</i></button>'}
 function grp(t,sub,body){return '<details class="n-more cx-grp"><summary><span><b>'+t+'</b><small>'+sub+'</small></span><i aria-hidden="true">&#8250;</i></summary><div class="auForm">'+body+'</div></details>'}
 function editHtml(){
@@ -126,8 +126,8 @@ function editHtml(){
   (plan().track?sw('track_clicks','Count link clicks (uses a short link)',!!c.track_clicks):lock('Count link clicks'))+
   '<div class="auGate"'+(gate?'':' hidden')+'>'+(plan().follow?sw('require_follow','Ask them to follow first',!!c.require_follow):lock('Ask them to follow first'))+
   '<div class="auFol"'+(c.require_follow?'':' hidden')+'>'+fld('Follow reminder','<textarea data-f="nudge_text" rows="3" maxlength="400" placeholder="Leave empty for the default reminder">'+esc(c.nudge_text||'')+'</textarea>','Sent when they tap without following. Use {handle} for your @handle.','nudge_text')+fld('Profile button text','<input data-f="profile_button" maxlength="20" value="'+esc(c.profile_button||'')+'" placeholder="Leave empty for the default">','Up to 20 characters. No links.','profile_button')+fld('Follow check button text','<input data-f="follow_ok_button" maxlength="20" value="'+esc(c.follow_ok_button||'')+'" placeholder="Leave empty for the default">','Shown under the reminder. Up to 20 characters.','follow_ok_button')+'</div></div>'+
-  sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
-  '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>')+
+  (plan().reply?sw('reply_comment','Also reply publicly under the comment',!!c.reply_comment)+
+  '<div class="auPub"'+(c.reply_comment?'':' hidden')+'>'+fld('Public replies (one per line)','<textarea data-f="reply_variants" rows="3" placeholder="Check your DMs! 📩">'+esc(arr(c.reply_variants).join('\n'))+'</textarea>','Max 80 characters, 1 emoji, no links or @mentions. Empty = built-in replies.','reply_variants')+'</div>':lock('Public reply under the comment')))+
   '<div class="n-act"><button type="button" class="abtn" data-save>'+(!E.camp?'Start automation':st==='active'?'Save changes':'Save and resume')+'</button>'+
   (E.camp?'<button type="button" class="abtn alt" data-toggle>'+(st==='active'?'Pause':'Resume')+'</button>':'')+'</div><p class="auMsg" data-msg role="status"></p>'+
   (E.camp?'<button type="button" class="n-link n-danger" data-remove>Remove this automation</button>':'')+'</article>';
@@ -139,7 +139,7 @@ function setW(k,t){var e=$('nEd').querySelector('[data-w="'+k+'"]');if(e)e.textC
 function refresh(){
   var root=$('nEd');if(!root)return;
   var v=read(),a=acc(),h=(a&&a.handle)||'you',gate=v.flow==='gate',follow=!!v.require_follow;
-  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});var lbx=root.querySelector('.auLb');if(lbx)lbx.hidden=v.link_mode==='plain';root.querySelector('.auFol').hidden=!follow;root.querySelector('.auPub').hidden=!v.reply_comment;
+  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});var lbx=root.querySelector('.auLb');if(lbx)lbx.hidden=v.link_mode==='plain';root.querySelector('.auFol').hidden=!follow;var pubx=root.querySelector('.auPub');if(pubx)pubx.hidden=!v.reply_comment;
   var out='',btn=(v.gate_button||'').trim().slice(0,20)||(follow?'I\'m following ✅':'Send me the link');
   var g=(v.gate_text||'').trim(),n=(v.nudge_text||'').trim();
   setW('gate_text',g&&!okCustom(g)?'Too long, has a link or too many emoji. The default will be used.':'');
@@ -172,7 +172,7 @@ function collect(status){
   var PL=plan();var vs=lines(v.variants,20);if(!vs.length)throw new Error('Add at least one link message');
   if(PL.maxLink&&vs.length>PL.maxLink)throw new Error('Your plan allows up to '+PL.maxLink+' link messages');
   return {media_id:S.ed.mid,keywords:kw,link_url:link,flow:v.flow==='gate'?'gate':'direct',link_mode:v.link_mode==='plain'?'plain':'button',link_button:String(v.link_button||'').trim().slice(0,20)||null,gate_text:String(v.gate_text||'').trim()||null,gate_button:String(v.gate_button||'').trim().slice(0,20)||null,
-    require_follow:PL.follow&&!!v.require_follow,track_clicks:PL.track&&!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:!!v.reply_comment,reply_variants:lines(v.reply_variants,20),status:status,
+    require_follow:PL.follow&&!!v.require_follow,track_clicks:PL.track&&!!v.track_clicks,nudge_text:String(v.nudge_text||'').trim()||null,profile_button:String(v.profile_button||'').trim().slice(0,20)||null,follow_ok_button:String(v.follow_ok_button||'').trim().slice(0,20)||null,variants:vs,template:vs[0].indexOf('{link}')>-1?vs[0]:'Here you go {link}',reply_comment:PL.reply&&!!v.reply_comment,reply_variants:lines(v.reply_variants,20),status:status,
     name:((S.ed.media&&S.ed.media.caption?String(S.ed.media.caption).trim().slice(0,40):'')||(S.ed.mid?'Post '+String(S.ed.mid).slice(-6):'Every post and reel'))};
 }
 async function save(){

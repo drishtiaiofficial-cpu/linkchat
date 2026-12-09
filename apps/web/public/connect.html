@@ -1,31 +1,75 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Connect Instagram | LinkChat</title>
+<title>Connect account | LinkChat</title>
+<link rel="icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@600;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('lc_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
-:root{--bg:#f6f0e6;--ink:#3b2a1e;--card:#fffaf2;--brand:#6b4226;--line:#e3d6c3}
-@media (prefers-color-scheme:dark){:root{--bg:#1d1611;--ink:#f2e8da;--card:#2a2019;--brand:#c58a56;--line:#4a3a2c}}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:24px}
-.c{max-width:420px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px}
-h1{font:600 24px Lora,Georgia,serif;margin:0 0 8px}p{margin:8px 0}a{color:var(--brand)}
-button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:600 16px inherit;cursor:pointer}
-button:disabled{opacity:.6}.m{margin-top:14px;font-size:14px}
-</style></head><body><div class="c">
-<h1>Connect Instagram</h1>
-<p>Log in with your Instagram Business or Creator account and tap Allow. LinkChat never sees your password.</p>
-<button id="go" disabled>Connect Instagram</button><p class="m" id="msg"></p><p class="m"><a href="/">Back to LinkChat</a></p>
+:root{--bg:#F7EEE3;--ink:#54341F;--muted:#8A6B54;--tan:#A66C42;--tan-ink:#fff;--card:#fffaf2;--line:#e3d6c3;--soft:#f0e4d2;--ok:#2f7d4f;--bad:#b3402a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1611;--ink:#f2e8da;--muted:#b9a58f;--tan:#c58a56;--tan-ink:#1d1611;--card:#2a2019;--line:#4a3a2c;--soft:#35291f;--ok:#6cc08b;--bad:#ef8d78}}
+:root[data-theme=dark]{--bg:#1d1611;--ink:#f2e8da;--muted:#b9a58f;--tan:#c58a56;--tan-ink:#1d1611;--card:#2a2019;--line:#4a3a2c;--soft:#35291f;--ok:#6cc08b;--bad:#ef8d78}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+.w{max-width:520px;margin:0 auto}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;box-shadow:0 1px 6px rgba(60,35,10,.08)}
+.back:active{background:var(--soft)}
+.hd{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.hd img{width:44px;height:44px;border-radius:12px}
+h1{font:700 26px Lora,Georgia,serif;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:4px 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 16px}
+.pf{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.pf:last-child{border-bottom:0}
+.ic{flex:none;width:44px;height:44px;line-height:0}.ic svg{display:block}
+.pt{flex:1;min-width:0}.pt b{display:block}.pt small{color:var(--muted)}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--tan);color:var(--tan-ink);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.55}
+.soon{font-size:12px;font-weight:600;color:var(--muted);background:var(--soft);border-radius:99px;padding:6px 12px}
+h2{font:600 17px Lora,Georgia,serif;margin:26px 0 8px}
+ol{margin:0;padding-left:20px;color:var(--muted)}ol li{margin:6px 0}
+.m{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px;display:none}
+.m.on{display:block}.m.ok{color:var(--ok)}.m.err{color:var(--bad)}
+.m a{color:var(--tan);font-weight:600}
+</style></head><body><div class="w">
+<a class="back" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back to LinkChat</a>
+<div class="hd"><img src="/icon-192.png" alt=""><h1>Connect an account</h1></div>
+<p class="sub">Choose where your comments come from. LinkChat never sees your password.</p>
+<div class="card" id="pl"></div>
+<div class="m" id="msg" role="status"></div>
+<h2>How it works</h2>
+<ol><li>Tap Connect and log in to Instagram (Business or Creator account).</li><li>Tap Allow so LinkChat can read comments and send replies.</li><li>You come back here. Sending stays OFF until you turn it on in Settings.</li></ol>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
 <script>
 (function(){
-var BOT='https://linkchat-bot.drishtiai-official.workers.dev',C=window.LC_CONFIG||{},msg=document.getElementById('msg'),go=document.getElementById('go');
-var q=new URLSearchParams(location.search),E={cancelled:'You cancelled. Nothing was connected.',expired:'That link expired. Please try again.',not_professional:'This account must be an Instagram Business or Creator account.',already_connected:'This account is already connected to another workspace.',failed:'Something went wrong. Please try again.'};
-if(q.get('connected')){msg.textContent=q.get('webhook')==='failed'?'Connected, but live updates could not be switched on yet. Tell support.':'Connected! Your account is in Dry-run mode, so nothing is sent yet.';}
-else if(q.get('connect_error')){msg.textContent=E[q.get('connect_error')]||E.failed;}
+var BOT='https://linkchat-bot.drishtiai-official.workers.dev',C=window.LC_CONFIG||{},msg=document.getElementById('msg'),pl=document.getElementById('pl');
+var IG='<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><defs><radialGradient id="ig" cx="30%" cy="107%" r="140%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect width="48" height="48" rx="12" fill="url(#ig)"/><rect x="11" y="11" width="26" height="26" rx="8" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="6.2" fill="none" stroke="#fff" stroke-width="3"/><circle cx="31.4" cy="16.6" r="1.9" fill="#fff"/></svg>',FB='<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#1877F2"/><path fill="#fff" d="M33.3 31l1.1-7h-6.7v-4.5c0-1.9.9-3.8 3.9-3.8h3.1V9.8s-2.8-.5-5.5-.5c-5.7 0-9.4 3.4-9.4 9.7V24h-6.3v7h6.3v17.5a25 25 0 0 0 7.8 0V31z"/></svg>';
+var P=[{id:'instagram',name:'Instagram',sub:'Business or Creator account',svg:IG,on:true}];
+var FBP={id:'facebook',name:'Facebook Page',sub:'Pages and their posts',svg:FB,on:false};
+function say(t,k){msg.className='m on'+(k?' '+k:'');msg.textContent=t}
+function draw(){pl.innerHTML=P.map(function(p){return '<div class="pf"><div class="ic">'+p.svg+'</div><div class="pt"><b>'+p.name+'</b><small>'+p.sub+'</small></div>'+(p.on?'<button class="btn" data-p="'+p.id+'" disabled>Connect</button>':'<span class="soon">Coming soon</span>')+'</div>'}).join('');wire()}
+draw();
+var q=new URLSearchParams(location.search);
+var E={cancelled:'You cancelled. Nothing was connected.',expired:'That link expired. Please try again.',not_professional:'This account must be an Instagram Business or Creator account.',already_connected:'This account is already connected to another workspace.',failed:'Something went wrong. Please try again.'};
+if(q.get('connected')){if(q.get('webhook')==='failed')say('Connected, but live updates could not be switched on yet. Please try again later.','err');else{msg.className='m on ok';msg.innerHTML='Connected! Sending is OFF until you turn it on in Settings. <a href="/">Open LinkChat</a>'}}
+else if(q.get('connect_error'))say(E[q.get('connect_error')]||E.failed,'err');
+var F={'login required':'Your login expired. Please sign in to LinkChat again, then come back.','not allowed':'Connecting accounts is not open for your login yet.','no workspace':'Your workspace is not ready yet. Please try again in a minute.'};
 var sb=window.supabase.createClient(C.url,C.key);
-sb.auth.getSession().then(function(r){var s=r.data&&r.data.session;if(!s){msg.textContent='Please log in to LinkChat first.';return;}go.disabled=false;
-go.onclick=async function(){go.disabled=true;msg.textContent='Opening Instagram...';
-try{var res=await fetch(BOT+'/connect/start',{method:'POST',headers:{authorization:'Bearer '+s.access_token}});var j=await res.json();if(!res.ok||!j.url)throw new Error(j.error||'failed');location.href=j.url;}
-catch(e){msg.textContent='Could not start: '+(e.message||'error');go.disabled=false;}};});
+var btn=null;function wire(){btn=pl.querySelector('[data-p=instagram]');if(btn&&ready){btn.disabled=false;btn.onclick=go}}
+var ready=false,go=null;
+sb.from('app_settings').select('value').eq('key','features').maybeSingle().then(function(r){var v=r&&r.data&&r.data.value;if(v&&v.facebook&&P.length<2){P.push(FBP);draw()}}).catch(function(){});
+async function token(force){var r=force?await sb.auth.refreshSession():await sb.auth.getSession();var s=r.data&&(r.data.session);return s&&s.access_token}
+async function start(t){var res=await fetch(BOT+'/connect/start',{method:'POST',headers:{authorization:'Bearer '+t}});var j={};try{j=await res.json()}catch(e){}return{res:res,j:j}}
+token(false).then(function(t){
+ if(!t){say('Please sign in to LinkChat first, then come back here.','err');return}
+ ready=true;go=async function(){var btn=pl.querySelector('[data-p=instagram]');btn.disabled=true;say('Opening Instagram...');
+  try{
+   var t1=await token(true)||t;var o=await start(t1);
+   if(o.res.status===401){var t2=await token(true);if(!t2)throw new Error('login required');o=await start(t2)}
+   if(!o.res.ok||!o.j.url)throw new Error(o.j.error||'failed');
+   location.href=o.j.url;
+  }catch(e){var k=String(e.message||'');say(F[k]||'Could not start. Please try again.','err');btn.disabled=false}};wire();
+});
 })();
 </script></body></html>

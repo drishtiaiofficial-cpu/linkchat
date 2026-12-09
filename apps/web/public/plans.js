@@ -22,7 +22,7 @@
       var ws = !w.error && w.data && w.data[0];
       if (!ws) { S.ok = false; loading = false; paint(); return; }
       var q = await Promise.all([
-        sb().from('plans').select('key,name,price_inr_month,max_accounts,daily_cap_per_account,tagline,perks,sort,max_link_msgs,max_reply_msgs,allow_follow,allow_track').eq('active', true).order('sort', { ascending: true }),
+        sb().from('plans').select('key,name,price_inr_month,max_accounts,daily_cap_per_account,tagline,perks,sort,max_link_msgs,max_reply_msgs,allow_follow,allow_track,allow_reply').eq('active', true).order('sort', { ascending: true }),
         sb().from('payments').select('id,plan,amount_inr,utr,status,created_at').eq('workspace_id', ws.id).order('created_at', { ascending: false }).limit(5),
         sb().from('app_settings').select('key,value').in('key', ['upi', 'plan_faq'])
       ]);
@@ -39,11 +39,11 @@
 
   /* What the current plan allows. Owner: everything. A workspace's own limits win over its plan; empty = unlimited. */
   window.LC_plan = function () {
-    var open = { follow: true, track: true, maxLink: null, maxReply: null };
+    var open = { follow: true, track: true, reply: true, maxLink: null, maxReply: null };
     if (document.body.dataset.role === 'owner' || !S.ok) return open;
     var p = planByKey(S.ws.plan || 'free') || {}, o = S.ws.limits || {};
     function pick(k, d) { return o[k] !== undefined && o[k] !== null ? o[k] : (p[k] !== undefined && p[k] !== null ? p[k] : d); }
-    return { follow: pick('allow_follow', true) !== false, track: pick('allow_track', true) !== false, maxLink: pick('max_link_msgs', null), maxReply: pick('max_reply_msgs', null) };
+    return { reply: pick('allow_reply', true) !== false, follow: pick('allow_follow', true) !== false, track: pick('allow_track', true) !== false, maxLink: pick('max_link_msgs', null), maxReply: pick('max_reply_msgs', null) };
   };
   window.LC_plansOpen = function () { openSheet('list'); };
 

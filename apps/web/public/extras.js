@@ -34,7 +34,8 @@
         '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></details></div>';
     }
     h += '<!--split-->';
-    h += '<div class="card n-s"><h3>Preferences</h3><div class="cx-pref"><b>Appearance</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + (owner ? goRow('ai', 'Writing help (AI keys)<small>Optional. Your keys stay private.</small>') : '') + '</div>';
+    h += '<div class="card n-s"><h3>Preferences</h3><div class="cx-pref"><b>Appearance</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
+    if (owner) h += '<div class="card n-s"><h3>Writing help</h3>' + goRow('ai', 'AI keys<small>Optional. Your own keys stay private.</small>') + '</div>';
     h += '<div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
     return h;
