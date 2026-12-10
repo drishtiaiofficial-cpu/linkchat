@@ -61,7 +61,7 @@
     var host = $('vSetDyn'), card = $('planCard');
     if (host && !card) {
       card = document.createElement('div'); card.id = 'planCard'; card.className = 'card n-s';
-      host.parentNode.insertBefore(card, host.nextSibling);
+      host.parentNode.insertBefore(card, host);
       card.addEventListener('click', function (e) { if (e.target.closest('[data-plans]')) openSheet('list'); });
     }
     if (card) {

@@ -46,11 +46,12 @@
         H.fld('Messages per person per post per day', '<input data-a="person_daily_max" inputmode="numeric" value="' + esc(a.person_daily_max == null ? '' : a.person_daily_max) + '" placeholder="3">', '1 to 3.', 'person_daily_max') +
         '</div><div class="n-act"><button type="button" class="abtn" data-lim>Save limits</button></div><p class="auMsg" data-lmsg role="status"></p></details></div>';
     }
-    h += '<div class="card n-s"><h3>Appearance</h3><div class="cx-pref"><b>Theme</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
+    h += '<!--S--><div class="card n-s"><h3>Appearance</h3><div class="cx-pref"><b>Theme</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Tools</h3>' + goRow('ai', 'AI keys<small>Optional. Your own keys stay private.</small>') + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
-    h += '<div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
-    return h;
+    h += '<!--T--><div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
+    var p1 = h.split('<!--S-->'), p2 = (p1[1] || '').split('<!--T-->');
+    return '<div class="cx-set"><div class="cx-col">' + p1[0] + '</div><div class="cx-col">' + p2[0] + '</div></div>' + (p2[1] || '');
   };
 
   document.addEventListener('click', function (e) {
@@ -122,4 +123,10 @@
   });
   window.addEventListener('popstate', function () { closeLegal(true); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLegal(false); });
+  /* keep the bottom bar out of the way while typing (phones) */
+  (function () {
+    var b = document.body, F = /^(INPUT|TEXTAREA|SELECT)$/;
+    document.addEventListener('focusin', function (e) { var t = e.target; if (t && F.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'radio') b.classList.add('kb'); });
+    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !F.test(a.tagName)) b.classList.remove('kb'); }, 150); });
+  })();
 })();

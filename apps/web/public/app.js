@@ -106,15 +106,16 @@ function lock(t){return '<button type="button" class="cx-lock" data-upgrade><spa
 function grp(t,sub,body){return '<details class="n-more cx-grp"><summary><span><b>'+t+'</b><small>'+sub+'</small></span><i aria-hidden="true">&#8250;</i></summary><div class="auForm">'+body+'</div></details>'}
 function editHtml(){
   var E=S.ed,c=E.camp||{keywords:[],link_url:'',flow:'gate',require_follow:false,variants:['Here you go! {link}','Hey {name}, here is your link {link}','All yours 😊 {link}'],reply_comment:false,reply_variants:[],status:'draft'};
-  var kw=arr(c.keywords).filter(function(k){return k!=='zz-edit-me'}).join(', '),gate=c.flow==='gate',st=c.status;
+  var kw=arr(c.keywords).filter(function(k){return k!=='zz-edit-me'}).join(', '),gate=c.flow==='gate',st=c.status,anyOn=!!E.camp&&!kw;
   var top='<button type="button" class="n-back" data-back>&#8249; Back</button>';
   var who=E.mid?(E.media?'<div class="n-who">'+(E.media.thumb?'<img src="'+esc(E.media.thumb)+'" alt="" referrerpolicy="no-referrer">':'')+'<div><b>'+esc(E.media.kind)+'</b><small>'+esc(E.media.caption||'No caption')+'</small></div></div>':'<div class="n-who"><div><b>Older post</b><small>'+esc(String(E.mid).slice(-6))+'</small></div></div>'):'<div class="n-who"><div><b>Every post and reel</b><small>Works on all your content</small></div></div>';
   var h=top+'<div class="n-hero"><h1>'+(E.camp?'Edit automation':'New automation')+(E.camp?' '+badge(E.camp):'')+'</h1></div>'+who+'<article class="card n-ed" id="nEd"><div class="auForm">'+
-  fld('When someone comments','<input data-f="keywords" value="'+esc(kw)+'" placeholder="link, info, price" autocapitalize="none" autocomplete="off">','Your word(s), separated by commas. Leave empty to reply to every comment.','keywords')+
+  '<div class="auF auAny"><span>Who gets the link?</span>'+sw('any_comment','Any comment',anyOn)+'<small>ON: everyone who comments gets the link. OFF: only people who write one of your words.</small></div>'+
+  '<div class="auKw"'+(anyOn?' hidden':'')+'>'+fld('Your words','<input data-f="keywords" value="'+esc(kw)+'" placeholder="link, info, price" autocapitalize="none" autocomplete="off">','Up to 20 words, separated by commas.','keywords')+'</div>'+
   fld('Send this link','<input data-f="link_url" value="'+esc(c.link_url||'')+'" inputmode="url" placeholder="https://" autocapitalize="none" autocomplete="off">','The link is always exactly this one.','link_url')+
   '</div><div class="n-pv"><div class="auPt">What they receive</div><div data-prev></div></div>'+
   grp('Message','How the chat starts and the button',
-  fld('How it works','<select data-f="flow"><option value="gate"'+(gate?' selected':'')+'>Button first (recommended)</option><option value="direct"'+(gate?'':' selected')+'>Send the link directly</option></select>','Button first: a friendly message with a button, the link follows the tap.','flow')+
+  fld('How the chat starts','<select data-f="flow"><option value="gate"'+(gate?' selected':'')+'>Ask first, then send the link (recommended)</option><option value="direct"'+(gate?'':' selected')+'>Send the link straight away</option></select>','Ask first: a friendly message with a button. The link follows when they tap.','flow')+
   '<div class="auGate"'+(gate?'':' hidden')+'>'+
   fld('First message','<textarea data-f="gate_text" rows="3" maxlength="400" placeholder="Leave empty for the default message">'+esc(c.gate_text||'')+'</textarea>','Use {name} for their name. No links. Up to 45 words, 3 emoji.','gate_text')+
   fld('Button name','<input data-f="gate_button" maxlength="20" value="'+esc(c.gate_button||'')+'" placeholder="Send me the link">','Up to 20 characters.','gate_button')+'</div>')+
@@ -139,7 +140,7 @@ function setW(k,t){var e=$('nEd').querySelector('[data-w="'+k+'"]');if(e)e.textC
 function refresh(){
   var root=$('nEd');if(!root)return;
   var v=read(),a=acc(),h=(a&&a.handle)||'you',gate=v.flow==='gate',follow=!!v.require_follow;
-  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});var lbx=root.querySelector('.auLb');if(lbx)lbx.hidden=v.link_mode==='plain';root.querySelector('.auFol').hidden=!follow;var pubx=root.querySelector('.auPub');if(pubx)pubx.hidden=!v.reply_comment;
+  Array.prototype.forEach.call(root.querySelectorAll('.auGate'),function(e){e.hidden=!gate});var lbx=root.querySelector('.auLb');if(lbx)lbx.hidden=v.link_mode==='plain';root.querySelector('.auFol').hidden=!follow;var pubx=root.querySelector('.auPub');if(pubx)pubx.hidden=!v.reply_comment;var kwx=root.querySelector('.auKw');if(kwx)kwx.hidden=!!v.any_comment;
   var out='',btn=(v.gate_button||'').trim().slice(0,20)||(follow?'I\'m following ✅':'Send me the link');
   var g=(v.gate_text||'').trim(),n=(v.nudge_text||'').trim();
   setW('gate_text',g&&!okCustom(g)?'Too long, has a link or too many emoji. The default will be used.':'');
@@ -162,13 +163,14 @@ function refresh(){
   var nudgeTxt=n&&okCustom(n)?n.split('{handle}').join('@'+h):defNudge(h);
   var pubTxt=rv.filter(function(x){return x.length<=80&&emo(x)<=1&&!URLISH.test(x)&&x.indexOf('@')<0})[0]||'Check your DMs! 📩';
   window.LC_curAv=(acc()||{}).avatar_url||'';
-  root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:(String(v.keywords).split(',')[0]||'').trim()||'link',first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',pbtn:String(v.profile_button||'').trim().slice(0,20),fbtn:String(v.follow_ok_button||'').trim().slice(0,20),linkMsg:good[0]||'(add a valid link message)',lbtn:v.link_mode==='plain'?'':(String(v.link_button||'').trim().slice(0,20)||'Open link'),pub:v.reply_comment?pubTxt:''}):out;
+  root.querySelector('[data-prev]').innerHTML=window.LC_igPrev?window.LC_igPrev({h:h,gate:gate,follow:follow,btn:btn,kw:v.any_comment?'Nice one! 😍':((String(v.keywords).split(',')[0]||'').trim()||'link'),first:firstTxt,nudge:nudgeTxt,link:link||'https://your.link',pbtn:String(v.profile_button||'').trim().slice(0,20),fbtn:String(v.follow_ok_button||'').trim().slice(0,20),linkMsg:good[0]||'(add a valid link message)',lbtn:v.link_mode==='plain'?'':(String(v.link_button||'').trim().slice(0,20)||'Open link'),pub:v.reply_comment?pubTxt:''}):out;
 }
 function msg(t,bad){var m=document.querySelector('#nEd [data-msg]');if(m){m.textContent=t||'';m.style.color=bad?'var(--red)':'var(--green)'}}
 function collect(status){
   var v=read(),kw=[];
-  String(v.keywords).split(/[,\n]/).forEach(function(x){x=x.trim().toLowerCase().slice(0,40);if(x&&kw.indexOf(x)<0)kw.push(x)});
+  if(!v.any_comment)String(v.keywords).split(/[,\n]/).forEach(function(x){x=x.trim().toLowerCase().slice(0,40);if(x&&kw.indexOf(x)<0)kw.push(x)});
   if(kw.length>20)throw new Error('Max 20 words');
+  if(!v.any_comment&&!kw.length)throw new Error('Add at least one word, or turn on Any comment');
   var link=String(v.link_url).trim();if(!https(link))throw new Error('The link must start with https://');
   var PL=plan();var vs=lines(v.variants,20);if(!vs.length)throw new Error('Add at least one link message');
   if(PL.maxLink&&vs.length>PL.maxLink)throw new Error('Your plan allows up to '+PL.maxLink+' link messages');
@@ -179,7 +181,6 @@ function collect(status){
 async function save(){
   var sb=window.LC_SB,a=acc(),E=S.ed,p;
   try{p=collect('active')}catch(e){msg(e.message,true);return}
-  if(!p.keywords.length&&!confirm('No word set: EVERY comment will get a DM. Continue?'))return;
   msg('Saving...');var r;
   if(E.camp)r=await sb.from('campaigns').update(p).eq('id',E.camp.id).select('*');
   else{p.account_id=a.id;p.workspace_id=a.workspace_id;r=await sb.from('campaigns').insert(p).select('*')}
