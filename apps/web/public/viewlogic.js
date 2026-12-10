@@ -28,11 +28,20 @@
     if (/2534025/.test(e) || j.status === 'failed' || j.status === 'skipped' || j.status === 'expired') return 'blocked';
     return 'wait';
   }
-  function tally(first, link) {
-    var t = { total: first.length, sent: 0, ready: 0, blocked: 0, wait: 0, got: 0, pub: 0 };
+  /** Turns link_clicks rows into a set of comment ids whose link was opened. */
+  function openedSet(rows) {
+    var o = {};
+    (rows || []).forEach(function (x) { if (x && x.comment_id) o[String(x.comment_id)] = 1; });
+    return o;
+  }
+  function tally(first, link, opened) {
+    var t = { total: first.length, sent: 0, ready: 0, blocked: 0, wait: 0, got: 0, pub: 0, opened: 0, notOpened: 0 };
     first.forEach(function (j) {
       var k = kind(j, link); t[k]++;
-      if (link && link[String(j.comment_id)]) t.got++;
+      if (link && link[String(j.comment_id)]) {
+        t.got++;
+        if (opened && opened[String(j.comment_id)]) t.opened++; else t.notOpened++;
+      }
       if (j.pub_status === 'sent') t.pub++;
     });
     return t;
@@ -54,7 +63,7 @@
     var b = null; days.forEach(function (d) { if (d.n > 0 && (!b || d.n > b.n)) b = d; }); return b;
   }
   /** Groups first-message jobs by reel. */
-  function byReel(first, link) {
+  function byReel(first, link, opened) {
     var m = {}, order = [];
     first.forEach(function (j) {
       var k = j.reel_id || '';
@@ -62,7 +71,7 @@
       m[k].rows.push(j);
       var ts = Date.parse(j.comment_at) || 0; if (ts > m[k].last) m[k].last = ts;
     });
-    return order.map(function (k) { var r = m[k]; r.t = tally(r.rows, link); return r; }).sort(function (a, b) { return b.last - a.last; });
+    return order.map(function (k) { var r = m[k]; r.t = tally(r.rows, link, opened); return r; }).sort(function (a, b) { return b.last - a.last; });
   }
   function ago(ts, now) {
     var s = Math.max(0, Math.round((now - ts) / 1000));
@@ -82,5 +91,5 @@
     if (j.status === 'skipped') return 'Skipped by a safety rule' + (e ? ' (' + e.slice(0, 60) + ')' : '') + '.';
     return 'Not sent' + (e ? ': ' + e.slice(0, 80) : '.');
   }
-  return { isLinkId: isLinkId, baseId: baseId, split: split, kind: kind, tally: tally, week: week, best: best, byReel: byReel, ago: ago, csv: csv, why: why };
+  return { openedSet: openedSet, isLinkId: isLinkId, baseId: baseId, split: split, kind: kind, tally: tally, week: week, best: best, byReel: byReel, ago: ago, csv: csv, why: why };
 });

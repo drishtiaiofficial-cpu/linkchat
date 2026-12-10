@@ -42,10 +42,12 @@
       var r = await sb.from('dm_jobs').select('comment_id,username,reel_id,status,pub_status,comment_at,error').eq('account_id', a.id).order('comment_at', { ascending: false }).limit(2000);
       if (my !== busy) return;
       if (r.error) { el.innerHTML = '<div class="n-hero"><h1>People</h1><p>Could not load people. ' + esc(r.error.message || '') + '</p></div>'; return; }
-      S.people = { acc: a.id, at: Date.now(), rows: r.data || [] };
+      var lc = await sb.from('link_clicks').select('comment_id').eq('account_id', a.id).not('comment_id', 'is', null).limit(5000);
+      if (my !== busy) return;
+      S.people = { acc: a.id, at: Date.now(), rows: r.data || [], opened: L.openedSet(lc.data || []) };
     }
     var sp = L.split(S.people.rows), now = Date.now(), live = a.mode === 'live', wide = !!WIDE.matches;
-    var groups = L.byReel(sp.first, sp.link);
+    var opened = S.people.opened || {}, groups = L.byReel(sp.first, sp.link, opened);
     var csvAll = function (rows, T) {
       var out = [['username', 'comment', 'post', 'time', 'status'].map(L.csv).join(',')];
       rows.forEach(function (j) { out.push([j.username || '', T[j.comment_id] || '', reelName(S, j.reel_id), j.comment_at || '', KT[L.kind(j, sp.link)] || ''].map(L.csv).join(',')); });
@@ -65,7 +67,7 @@
       el.innerHTML = '<div class="n-hero"><h1>People</h1><p>Pick a reel to see who commented and what they got.</p></div>' + listHtml(null); return;
     }
     var rid = S.pp.reel || '', f = S.pp.f || 'all';
-    var rows = sp.first.filter(function (j) { return (j.reel_id || '') === rid; }), t = L.tally(rows, sp.link);
+    var rows = sp.first.filter(function (j) { return (j.reel_id || '') === rid; }), t = L.tally(rows, sp.link, opened);
     var clicks = null, camp = (S.camps || []).filter(function (x) { return x.media_id === rid; })[0];
     if (camp) { var q = (S.stats || {})[camp.id]; clicks = q && q.clicks != null ? q.clicks : 0; }
     var list = rows.filter(function (j) { return f === 'all' || L.kind(j, sp.link) === f; });
@@ -73,7 +75,7 @@
     if (ids.length) { var c = await sb.from('comments').select('comment_id,text').in('comment_id', ids); if (my !== busy) return; (c.data || []).forEach(function (x) { T[x.comment_id] = x.text; }); }
     var d = (wide ? '' : '<button type="button" class="n-back" data-pback>&#8249; People</button>') + '<div class="n-hero"><h1>' + esc(reelName(S, rid)) + '</h1></div>' +
       '<div class="cx-tiles three">' + stat(t.sent, 'Sent') + stat(t.ready, 'Ready') + stat(t.blocked, 'Blocked') + '</div>' +
-      '<div class="card cx-fun"><b>From comment to link</b>' + [['Comments', t.total], ['DM ' + (live ? 'sent' : 'ready'), t.sent + t.ready], ['Tapped the button', t.got]].concat(clicks === null ? [] : [['Opened link', clicks]]).map(function (x) { return '<div class="cx-fr"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="card cx-fun"><b>From comment to link</b>' + [['Comments', t.total], ['DM ' + (live ? 'sent' : 'ready'), t.sent + t.ready], ['Tapped the button', t.got]].concat([['Opened the link', t.opened], ['Not opened yet', t.notOpened]], clicks === null ? [] : [['Total link clicks', clicks]]).map(function (x) { return '<div class="cx-fr"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
       '<div class="cx-chips" role="tablist" aria-label="Filter people">' + FIL.map(function (x) { return '<button type="button" class="cx-chip" role="tab" data-pf="' + x[0] + '" aria-selected="' + (f === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (!list.length) d += '<div class="card n-empty"><p>Nobody here with this filter.</p></div>';
     list.slice(0, 200).forEach(function (j) {
@@ -81,7 +83,7 @@
       if (k === 'blocked') note = L.why(j);
       else if (k === 'ready') note = 'Prepared only. Send DMs for real is off.';
       else if (k === 'wait') note = 'Waiting to be sent.';
-      else note = sp.link[String(j.comment_id)] ? (sp.link[String(j.comment_id)] === 'sent' ? 'Tapped the button. Link sent.' : 'Tapped the button. Link prepared.') : 'DM sent. Waiting for them to tap.';
+      else note = sp.link[String(j.comment_id)] ? (sp.link[String(j.comment_id)] === 'sent' ? (opened[String(j.comment_id)] ? 'Opened the link.' : 'Link sent. Not opened yet.') : 'Tapped the button. Link prepared.') : 'DM sent. Waiting for them to tap.';
       d += '<div class="card cx-p"><span class="cx-av" aria-hidden="true">' + esc(u.charAt(0).toUpperCase()) + '</span><div class="cx-pb"><b>' + esc(u) + '</b><small>' + (txt ? '“' + esc(txt.slice(0, 60)) + '” · ' : '') + L.ago(Date.parse(j.comment_at) || now, now) + '</small><span class="cx-note">' + esc(note) + '</span></div><span class="cx-k ' + k + '">' + KT[k] + '</span></div>';
     });
     if (list.length > 200) d += '<p class="n-sub">Showing the latest 200. Download the file for everyone.</p>';

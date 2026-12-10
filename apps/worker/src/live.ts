@@ -187,7 +187,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
     const isLink = row.stage === 'link';
     const camp = row.campaign_id ? camps.get(row.campaign_id) : undefined;
     const useGate = !isLink && camp?.flow === 'gate';
-    const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
+    const r = camp && !useGate ? compose({ template: camp.template, link: sendLink(camp, row.comment_id), variants: camp.variants, username: row.username, seq: camp.variant_seq ?? 0 }) : null;
     const nudge = !!(isLink && camp?.require_follow && row.recipient_id && (await isFollowing(row.recipient_id, token)) === false);
     const handle = safeName(acc.handle);
     const nudgeTries = nudge ? ((await db.select<{ tries: number | null }>('dm_gates', `account_id=eq.${id}&comment_id=eq.${enc(row.comment_id.replace(/:link[\d.]*$/, ''))}&select=tries&limit=1`))[0]?.tries ?? 0) : 0;
@@ -213,7 +213,7 @@ async function liveOne(db: Db, env: Env, acc: Acc, now0: number, log: string[]):
         via = nudge ? `nudge_${out.via}` : out.via;
       } else if (camp && camp.link_mode !== 'plain' && (isLink || (r && r.ok))) {
         // The link goes in a card with an Open link button (the default). If Meta refuses the card, plain text with the link goes out.
-        const out = await sendLinkCard(acc.ig_user_id, token, to, text, sendLink(camp), okBtn(camp.link_button) ?? 'Open link');
+        const out = await sendLinkCard(acc.ig_user_id, token, to, text, sendLink(camp, row.comment_id), okBtn(camp.link_button) ?? 'Open link');
         res = out.res;
         via = `link_${out.via}`;
       } else res = await sendDm(acc.ig_user_id, token, to, { text });

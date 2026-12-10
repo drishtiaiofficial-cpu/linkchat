@@ -62,7 +62,7 @@ export async function runDryRun(raw: Db, now = Date.now(), budget = 40, log: str
         const row = byId.get(job.id);
         const camp = row?.campaign_id ? camps.get(row.campaign_id) : undefined;
         if (!row || !camp) return { ok: false, error: 'COMPOSE_FAILED' };
-        const r = compose({ template: camp.template, link: sendLink(camp), variants: camp.variants, username: row.username, seq: seqNow.get(camp.id) ?? camp.variant_seq ?? 0 });
+        const r = compose({ template: camp.template, link: sendLink(camp, row.comment_id), variants: camp.variants, username: row.username, seq: seqNow.get(camp.id) ?? camp.variant_seq ?? 0 });
         if (!r.ok) return { ok: false, error: 'COMPOSE_FAILED' };
         if (r.source === 'variant') seqNow.set(camp.id, (seqNow.get(camp.id) ?? camp.variant_seq ?? 0) + 1);
         msgs.set(job.id, r.text);

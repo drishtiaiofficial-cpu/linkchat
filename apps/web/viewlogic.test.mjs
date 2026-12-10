@@ -32,7 +32,7 @@ test('kind and tally', () => {
   assert.equal(L.kind(s.first[2], s.link), 'ready');
   assert.equal(L.kind(s.first[3], s.link), 'wait');
   const t = L.tally(s.first, s.link);
-  assert.deepEqual(J(t), { total: 5, sent: 1, ready: 1, blocked: 2, wait: 1, got: 1, pub: 2 });
+  assert.deepEqual(J(t), { total: 5, sent: 1, ready: 1, blocked: 2, wait: 1, got: 1, pub: 2, opened: 0, notOpened: 1 });
 });
 test('week has seven days and counts DMs', () => {
   const s = L.split(rows), w = L.week(s.first, NOW, 0);
@@ -64,4 +64,16 @@ test('ago, csv, why', () => {
   assert.equal(L.csv('a"b'), '"a""b"');
   assert.match(L.why(rows[2]), /We replied under their comment/);
   assert.match(L.why(rows[5]), /follow/);
+});
+test('opened / not opened counts only people who got the link', () => {
+  const s = L.split(rows), first = s.first;
+  const got = Object.keys(s.link);
+  assert.ok(got.length > 0);
+  const opened = L.openedSet([{ comment_id: got[0] }, { comment_id: 'nobody' }, { comment_id: null }]);
+  const t = L.tally(first, s.link, opened);
+  assert.equal(t.opened, 1);
+  assert.equal(t.notOpened, t.got - 1);
+  const t0 = L.tally(first, s.link);
+  assert.equal(t0.opened, 0);
+  assert.equal(t0.notOpened, t0.got);
 });

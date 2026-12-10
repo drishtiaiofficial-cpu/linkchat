@@ -1,7 +1,7 @@
 .n-dock{grid-template-columns:1fr 1fr 1fr}
 #vLeads{padding-bottom:90px}
 #ldF{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit;margin:0 0 10px}
-.ld-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.ld-st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
 .ld-st div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:12px;color:var(--muted)}
 .ld-st b{display:block;font-size:20px;color:var(--ink)}
 .ld{padding:12px 14px;margin:0 0 8px}
