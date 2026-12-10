@@ -28,7 +28,7 @@ export async function connectStart(request: Request, env: Env, db: Db): Promise<
   const email = jwt ? await userEmail(env, jwt) : null;
   if (!email) return json({ error: 'login required' }, 401, o);
   const [adm] = await db.select<{ role: string }>('admins', `email=eq.${enc(email)}&status=eq.active&select=role&limit=1`);
-  if (!adm || (adm.role !== 'owner' && adm.role !== 'admin')) return json({ error: 'not allowed' }, 403, o);
+  if (!adm) return json({ error: 'not allowed' }, 403, o);
   const [ws] = await db.select<{ id: string }>('workspaces', `owner_email=eq.${enc(email)}&select=id&limit=1`);
   if (!ws) return json({ error: 'no workspace' }, 403, o);
   const state = randomHex(24);

@@ -48,12 +48,12 @@ rq:async function(my){
   if(q[0].error){$('ocTab').innerHTML='<p>'+esc(nice(q[0].error))+'</p>';return}
   var P=[],B=[];(q[0].data||[]).forEach(function(r){if(r.status==='blocked')B.push(r);else if(r.status==='pending')P.push(r)});
   var on=!!(q[1].data&&q[1].data.value&&q[1].data.value.requests===true);
-  var h='<div class="card oc-row"><label class="oc-sw"><input type="checkbox" id="ocReqOn"'+(on?' checked':'')+'> <b>Allow access requests</b></label><small>When ON, anyone can sign in and ask for access. You approve or reject.</small></div><h3 class="oc-h">Pending</h3>';
-  P.forEach(function(r){var e=esc(r.email);h+='<div class="card oc-row" data-e="'+e+'"><div><b>'+e+'</b><small>Requested '+esc(fd(r.created_at))+'</small></div><select data-r aria-label="Role"><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button type="button" data-a="approve">Approve</button><button type="button" class="admDanger" data-a="block">Reject</button></div>'});
-  if(!P.length)h+='<p class="n-sub">No pending requests.</p>';
-  h+='<h3 class="oc-h">Blocked</h3>';
-  B.forEach(function(r){var e=esc(r.email);h+='<div class="card oc-row" data-e="'+e+'"><div><b>'+e+'</b><small>Blocked '+esc(fd(r.decided_at||r.created_at))+'</small></div><button type="button" data-a="unblock">Unblock</button></div>'});
-  if(!B.length)h+='<p class="n-sub">Nobody is blocked.</p>';
+  var h='<p class="n-sub">Here you decide who may use LinkChat. People who ask to join appear below.</p><div class="card oc-row"><div><b>Who can join?</b><small>Closed: only people you add yourself. By request: anyone can sign in and ask, you say yes or no.</small></div><select id="ocMode" aria-label="Who can join"><option value="closed"'+(on?'':' selected')+'>Closed</option><option value="request"'+(on?' selected':'')+'>By request</option></select></div><h3 class="oc-h">Waiting for your answer</h3>';
+  P.forEach(function(r){var e=esc(r.email);h+='<div class="card oc-row" data-e="'+e+'"><div><b>'+e+'</b><small>Requested '+esc(fd(r.created_at))+'</small></div><select data-r aria-label="Role"><option value="viewer">Customer</option><option value="admin">Helper</option></select><button type="button" data-a="approve">Let this person in</button><button type="button" class="admDanger" data-a="block">Say no</button></div>'});
+  if(!P.length)h+='<p class="n-sub">Nobody is waiting.</p>';
+  h+='<h3 class="oc-h">Said no</h3>';
+  B.forEach(function(r){var e=esc(r.email);h+='<div class="card oc-row" data-e="'+e+'"><div><b>'+e+'</b><small>Blocked '+esc(fd(r.decided_at||r.created_at))+'</small></div><button type="button" data-a="unblock">Let back in</button></div>'});
+  if(!B.length)h+='<p class="n-sub">Nobody here.</p>';
   $('ocTab').innerHTML=h;
 },
 mo:async function(my){
@@ -64,14 +64,14 @@ mo:async function(my){
   WSX={};WS.forEach(function(w){WSX[w.id]=w;wname[w.id]=w.owner_email||w.name||''});
   var h='<div class="card oc-add"><b>UPI for payments</b><small>People pay to this ID. The QR code is made from it automatically.</small><input id="ocUpi" autocapitalize="none" placeholder="name@bank" value="'+esc(U.id||'')+'"><input id="ocUpiN" placeholder="Name shown to the payer" value="'+esc(U.name||'')+'"><button type="button" data-upi-save>Save UPI</button><button type="button" data-qr-sample>Show sample QR (₹1)</button><div id="ocQr" style="display:none;background:#fff;border-radius:14px;padding:10px;width:min(220px,70vw);line-height:0"></div><small id="ocQrNote"></small></div><h3 class="oc-h">Payments waiting</h3>';
   var pend=PY.filter(function(p){return p.status==='pending'});
-  pend.forEach(function(p){h+='<div class="card oc-row" data-pid="'+esc(p.id)+'"><div><b>'+esc(wname[p.workspace_id]||'Unknown')+'</b><small>'+esc(p.plan)+' · ₹'+esc(p.amount_inr)+' · UTR '+esc(p.utr)+' · '+esc(fd(p.created_at))+'</small></div><button type="button" data-pay="approve">Approve</button><button type="button" class="admDanger" data-pay="reject">Reject</button></div>'});
+  pend.forEach(function(p){h+='<div class="card oc-row" data-pid="'+esc(p.id)+'"><div><b>'+esc(wname[p.workspace_id]||'Unknown')+'</b><small>'+esc(p.plan)+' · ₹'+esc(p.amount_inr)+' · UTR '+esc(p.utr)+' · '+esc(fd(p.created_at))+'</small></div><button type="button" data-pay="approve">Approve payment</button><button type="button" class="admDanger" data-pay="reject">Say no</button></div>'});
   if(!pend.length)h+='<p class="n-sub">No payments waiting.</p>';
   h+='<h3 class="oc-h">Plans</h3>';
   PL.forEach(function(p){h+='<div class="card oc-add" data-key="'+esc(p.key)+'"><b>'+esc(p.key)+'</b><label class="oc-l">Name</label><input data-pn value="'+esc(p.name)+'"><label class="oc-l">Short line under the name</label><input data-pt maxlength="80" placeholder="For people just starting" value="'+esc(p.tagline||'')+'"><label class="oc-l">Price per month (₹)</label><input data-pp inputmode="numeric" value="'+esc(p.price_inr_month)+'"><label class="oc-l">Instagram accounts allowed</label><input data-pa inputmode="numeric" value="'+esc(p.max_accounts)+'"><label class="oc-l">Daily DM limit per account</label><input data-pd inputmode="numeric" value="'+esc(p.daily_cap_per_account)+'"><label class="oc-l">What the customer gets (one line each, up to 8)</label><textarea data-pk rows="5" maxlength="700" placeholder="AI helps write your messages\nFollow-first reminder\nDownload your people list">'+esc((p.perks||[]).join('\n'))+'</textarea><label class="oc-sw"><input type="checkbox" data-pv'+(p.active?' checked':'')+'> <span>Plan is available</span></label><label class="oc-sw"><input type="checkbox" data-ppub'+(p.public_visible?' checked':'')+'> <span>Show to everyone (before sign-in), later</span></label><button type="button" data-plan-save>Save plan</button></div>'});
   h+='<div class="card oc-add"><b>Help lines under the plans</b><small>One line each, up to 6. Customers see these on the plans screen.</small><textarea id="ocFaq" rows="7" maxlength="1300">'+esc(FQ.join('\n'))+'</textarea><button type="button" data-faq-save>Save help lines</button></div>';
   h+='<h3 class="oc-h">Customers</h3><div class="card oc-add"><small>Plans that ended are switched to Free and real sending is paused. This runs every hour by itself.</small><button type="button" data-tick>Check plan dates now</button></div>';
   var opts=PL.map(function(p){return '<option value="'+esc(p.key)+'">'+esc(p.name)+'</option>'}).join('');
-  WS.forEach(function(w){h+='<div class="card oc-row" data-wid="'+esc(w.id)+'"><div><b>'+esc(w.owner_email||w.name||'')+'</b><small>Plan: '+esc(w.plan||'free')+(w.plan_expires_at?' · until '+esc(fd(w.plan_expires_at)):'')+'</small></div><select data-wp aria-label="Plan">'+opts.replace('value="'+esc(w.plan||'')+'"','value="'+esc(w.plan||'')+'" selected')+'</select><button type="button" data-grant>Give 30 days</button></div>'});
+  WS.forEach(function(w){h+='<div class="card oc-row" data-wid="'+esc(w.id)+'"><div><b>'+esc(w.owner_email||w.name||'')+'</b><small>Plan: '+esc(w.plan||'free')+(w.plan_expires_at?' · until '+esc(fd(w.plan_expires_at)):'')+'</small></div><select data-wp aria-label="Plan">'+opts.replace('value="'+esc(w.plan||'')+'"','value="'+esc(w.plan||'')+'" selected')+'</select><button type="button" data-grant>Give 30 days free</button></div>'});
   $('ocTab').innerHTML=h;
 },
 ac:async function(my){
@@ -113,14 +113,14 @@ document.addEventListener('click',async function(e){
   else if(b.hasAttribute('data-add')){var v=$('ocEm').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(v)){say('Enter a valid email.',true);return}run(sb().from('admins').insert({email:v,role:$('ocRole').value,status:'active'}),'Added.')}
   else if(b.getAttribute('data-act')==='tog'&&em)run(sb().from('admins').update({status:b.getAttribute('data-on')==='1'?'disabled':'active'}).eq('email',em),'Updated.');
   else if(b.getAttribute('data-act')==='del'&&em){if(confirm('Remove '+em+'?'))run(sb().from('admins').delete().eq('email',em),'Removed.')}
-  else if(b.hasAttribute('data-a')&&em){var a=b.getAttribute('data-a'),sel=row.querySelector('select');if(a==='block'&&!confirm('Reject '+em+' and block them?'))return;run(sb().rpc('decide_request',{p_email:em,p_action:a,p_role:sel?sel.value:'viewer'}),a==='approve'?'Approved.':a==='block'?'Rejected and blocked.':'Unblocked.')}
+  else if(b.hasAttribute('data-a')&&em){var a=b.getAttribute('data-a'),sel=row.querySelector('select');if(a==='block'&&!confirm('Say no to '+em+'? They will not be able to ask again.'))return;run(sb().rpc('decide_request',{p_email:em,p_action:a,p_role:sel?sel.value:'viewer'}),a==='approve'?'Approved.':a==='block'?'Rejected and blocked.':'Unblocked.')}
 });
 document.addEventListener('change',function(e){
   var s=e.target;
   if(s.hasAttribute&&s.hasAttribute('data-gap')){var gc=s.closest('[data-id]');if(gc)run(sb().rpc('set_gap',{p_account:gc.getAttribute('data-id'),p_seconds:+s.value}),'Gap updated.');return}
   if(s.getAttribute&&s.getAttribute('data-act')==='role'){var row=s.closest('[data-e]');run(sb().from('admins').update({role:s.value}).eq('email',row.getAttribute('data-e')),'Role updated.')}
   else if(s.id==='ocFb'){var fo=s.checked;sb().from('app_settings').upsert({key:'features',value:{facebook:fo},updated_at:new Date().toISOString()}).then(function(r){if(r.error){say(nice(r.error),true);s.checked=!fo}else say(fo?'Facebook is now visible to customers.':'Facebook is hidden from customers.')})}
-  else if(s.id==='ocReqOn'){var on=s.checked;sb().from('app_settings').upsert({key:'access',value:{requests:on},updated_at:new Date().toISOString()}).then(function(r){if(r.error){say(nice(r.error),true);s.checked=!on}else say(on?'Requests are ON.':'Requests are OFF.')})}
+  else if(s.id==='ocMode'){var on=s.value==='request';sb().from('app_settings').upsert({key:'access',value:{requests:on,mode:on?'request':'closed'},updated_at:new Date().toISOString()}).then(function(r){if(r.error){say(nice(r.error),true);s.value=on?'closed':'request'}else say(on?'Now people can ask to join.':'Now it is closed.')})}
 });
 window.addEventListener('lc-authed',function(e){if(e&&e.detail&&e.detail.role)document.body.dataset.role=e.detail.role;show()});
 if(document.body.dataset.role)setTimeout(function(){if(window.LC_SB)show()},300);

@@ -39,8 +39,9 @@ describe('keyword match', () => {
 });
 
 describe('emoji rules', () => {
-  it('praise emoji gets emoji reply only', () => {
-    expect(classifyComment('🔥🔥', ANY)).toMatchObject({ type: 'emoji_praise', action: 'public_emoji', replyLang: 'emoji' });
+  it('praise emoji gets emoji reply only in keyword mode, the link too in anyone mode', () => {
+    expect(classifyComment('🔥🔥', KW)).toMatchObject({ type: 'emoji_praise', action: 'public_emoji', replyLang: 'emoji' });
+    expect(classifyComment('🔥🔥', ANY)).toMatchObject({ type: 'emoji_praise', action: 'soft_dm', replyLang: 'emoji' });
   });
   it('link-ish emoji gets emoji reply and soft DM', () => {
     expect(classifyComment('👇', ANY).action).toBe('public_emoji_soft_dm');
@@ -53,10 +54,13 @@ describe('emoji rules', () => {
 });
 
 describe('inbox, opt-out, spam', () => {
-  it('questions and complaints go to inbox', () => {
-    expect(classifyComment('price kitna hai', ANY)).toMatchObject({ type: 'question', action: 'inbox', lang: 'hinglish' });
-    expect(classifyComment('how much is it', ANY).action).toBe('inbox');
+  it('questions and complaints go to inbox in keyword mode; anyone mode links questions, not complaints', () => {
+    expect(classifyComment('price kitna hai', KW)).toMatchObject({ type: 'question', action: 'inbox', lang: 'hinglish' });
+    expect(classifyComment('how much is it', KW).action).toBe('inbox');
+    expect(classifyComment('price kitna hai', ANY)).toMatchObject({ type: 'question', action: 'soft_dm' });
+    expect(classifyComment('how much is it ₹?', ANY).action).toBe('soft_dm');
     expect(classifyComment('is this a scam', ANY).action).toBe('inbox');
+    expect(classifyComment('is this a scam', KW).action).toBe('inbox');
   });
   it('opt-out words are recorded and never answered', () => {
     expect(classifyComment('STOP', ANY).action).toBe('optout');

@@ -90,6 +90,11 @@ export function isQuestion(text: string): boolean {
   return /[?\u20B9$]/.test(text) || hasPhrase(normalizeText(text), QUESTION_PHRASES);
 }
 
+const COMPLAINT_PHRASES = ['refund', 'scam', 'fraud', 'fake', 'cheat'];
+export function isComplaint(text: string): boolean {
+  return hasPhrase(normalizeText(text), COMPLAINT_PHRASES);
+}
+
 export function classifyEmoji(text: string): 'emoji_praise' | 'emoji_link' | 'emoji_unsure' | null {
   if (/[\p{L}\p{M}\p{N}]/u.test(text)) return null;
   const emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
@@ -108,10 +113,17 @@ export function classifyComment(text: string, opts: ClassifyOptions): Classifica
   if (isOptOut(text)) return make('optout', 'optout', 'opt-out word found');
   if (isSpam(text)) return make('spam', 'ignore', 'spam pattern found');
   if (matchesKeyword(text, opts.keywords)) return make('keyword', 'dm_link', 'keyword matched');
-  if (isQuestion(text)) return make('question', 'inbox', 'question or complaint goes to inbox');
+  if (isQuestion(text)) {
+    if (opts.mode === 'anyone' && !isComplaint(text)) return make('question', 'soft_dm', 'anyone mode, question gets the link too');
+    return make('question', 'inbox', 'question or complaint goes to inbox');
+  }
 
   const emoji = classifyEmoji(text);
-  if (emoji === 'emoji_praise') return make(emoji, 'public_emoji', 'praise emoji, emoji reply only');
+  if (emoji === 'emoji_praise') {
+    return opts.mode === 'anyone'
+      ? make(emoji, 'soft_dm', 'anyone mode, praise emoji gets the link too')
+      : make(emoji, 'public_emoji', 'praise emoji, emoji reply only');
+  }
   if (emoji === 'emoji_link') return make(emoji, 'public_emoji_soft_dm', 'emoji may mean send link');
   if (emoji === 'emoji_unsure') {
     return opts.mode === 'anyone'
