@@ -95,7 +95,9 @@ async function denied(){
   var T=$('lgNoText'),H=$('lgNoH'),Q=$('lgReq');Q.hidden=true;
   var r=await sb.rpc('my_access_state'),st=r.error?'closed':r.data;
   var M={open:['Access required','This email is not on the access list. You can ask the owner for access.'],closed:['Access denied','This email is not on the LinkChat access list. Ask the owner to add you.'],pending:['Request sent','Waiting for the owner to approve. This page updates by itself.'],blocked:['Access blocked','The owner has blocked this email.'],off:['Access is off','Your access has been turned off by the owner.']};
+  if(st==='open'){var jn=await sb.rpc('join_now');if(!jn.error&&jn.data==='member'){location.reload();return}}
   var m=M[st]||M.closed;H.textContent=m[0];T.textContent=m[1];Q.hidden=st!=='open';
+  if(st==='blocked'||st==='off'){var bi=await sb.rpc('my_block_info'),bd=bi&&bi.data;if(bd&&typeof bd==='object'){var xt=[];if(bd.reason)xt.push('Reason: '+bd.reason);var cn=[bd.email,bd.show_phone&&bd.phone?bd.phone:''].filter(Boolean).join(' · ');if(cn)xt.push('To ask for access again, contact support: '+cn);T.textContent=m[1]+(xt.length?'\n\n'+xt.join('\n'):'');T.style.whiteSpace='pre-line'}}
   if(st==='pending'&&!poll)poll=setInterval(function(){sb.auth.getSession().then(function(x){if(x.data&&x.data.session)check(x.data.session)})},15000);
   if(st!=='pending'){clearInterval(poll);poll=null}
 }

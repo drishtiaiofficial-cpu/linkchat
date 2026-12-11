@@ -49,7 +49,7 @@
     h += '<!--S--><div class="card n-s"><h3>Appearance</h3><div class="cx-pref"><b>Theme</b><small>System follows your device (now: ' + (matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light') + ')</small></div>' + seg('Appearance', theme(), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Tools</h3>' + goRow('ai', 'AI keys<small>Optional. Your own keys stay private.</small>') + '</div>';
     if (owner) h += '<div class="card n-s"><h3>Owner Console</h3>' + link('/owner.html', 'Open Owner Console').replace(' target="_blank" rel="noopener"', '') + '</div>';
-    h += '<!--T--><div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '</div>';
+    h += '<!--T--><div class="card n-s"><h3>Support</h3>' + goRow('help', 'Help and contact') + legal(BOT + '/privacy', 'Privacy policy') + legal(BOT + '/terms', 'Terms of service') + legal(BOT + '/data-deletion', 'Delete my data') + '<p class="n-sub" style="margin:10px 0 0">LinkChat version ' + (window.LC_VERSION || '') + '</p></div>';
     var p1 = h.split('<!--S-->'), p2 = (p1[1] || '').split('<!--T-->');
     return '<div class="cx-set"><div class="cx-col">' + p1[0] + '</div><div class="cx-col">' + p2[0] + '</div></div>' + (p2[1] || '');
   };

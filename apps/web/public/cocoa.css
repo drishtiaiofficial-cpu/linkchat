@@ -219,3 +219,6 @@ html,body{overscroll-behavior-y:none}
 .auAny>span{font-weight:700}
 .auAny small{color:var(--muted);font-size:13px}
 .auKw[hidden]{display:none}
+
+/* header must never show content through it */
+.n-bar{background:var(--bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
